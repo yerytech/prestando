@@ -145,15 +145,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => _shareWhatsApp(context, r),
-                icon: const Icon(Icons.chat, size: 18),
-                label: const Text('Enviar por WhatsApp'),
-              ),
-            ),
+
           ],
         ),
       ),
@@ -546,49 +538,5 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     }
   }
 
-  Future<void> _shareWhatsApp(BuildContext context, Receipt r) async {
-    final message = _whatsappMessage(r);
-    final opened = await _shareService.shareWhatsApp(message);
-    if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('WhatsApp no esta instalado. Se abrio el menu de compartir.'),
-        ),
-      );
-    }
-  }
 
-  String _whatsappMessage(Receipt r) {
-    final buffer = StringBuffer();
-    buffer.writeln('*${r.businessName}*');
-    buffer.writeln('*RECIBO DE PAGO*');
-    buffer.writeln('No. ${r.receiptNumber}');
-    buffer.writeln('Préstamo #${r.loanId}');
-    buffer.writeln('Fecha: ${AppDateUtils.formatDateTime(r.dateTime)}');
-    buffer.writeln('');
-    buffer.writeln('*Cliente:* ${r.clientName}');
-    buffer.writeln('*Cédula/ID:* ${r.clientIdNumber}');
-    if (r.clientPhone.isNotEmpty) {
-      buffer.writeln('*Teléfono:* ${r.clientPhone}');
-    }
-    buffer.writeln('');
-    buffer.writeln('*Monto Pagado:* ${NumberUtils.formatCurrency(r.amountPaid)}');
-    buffer.writeln('  - Interés: ${NumberUtils.formatCurrency(r.interestAmount)}');
-    buffer.writeln('  - Capital: ${NumberUtils.formatCurrency(r.amountPaid - r.interestAmount)}');
-    buffer.writeln('  - Método de pago: ${r.paymentMethod}');
-    buffer.writeln('');
-    buffer.writeln('*Saldo Anterior:* ${NumberUtils.formatCurrency(r.previousBalance)}');
-    buffer.writeln('*Saldo Actual:* ${NumberUtils.formatCurrency(r.currentBalance)}');
-    buffer.writeln('*Capital Restante:* ${NumberUtils.formatCurrency(r.remainingCapital)}');
-    if (r.isFullyPaid) {
-      buffer.writeln('');
-      buffer.writeln('*¡PRÉSTAMO SALDADO!*');
-    } else if (r.nextPaymentDate != null) {
-      buffer.writeln('');
-      buffer.writeln('*Próximo Pago:* ${AppDateUtils.formatDate(r.nextPaymentDate!)}');
-    }
-    buffer.writeln('');
-    buffer.writeln('Gracias por su pago');
-    return buffer.toString();
-  }
 }
