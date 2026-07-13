@@ -18,6 +18,8 @@ class ReceiptModel extends Receipt {
     required super.remainingCapital,
     required super.interestAmount,
     required super.dateTime,
+    super.nextPaymentDate,
+    super.isFullyPaid,
     super.signature,
     super.qrData,
   });
@@ -38,6 +40,8 @@ class ReceiptModel extends Receipt {
       remainingCapital: receipt.remainingCapital,
       interestAmount: receipt.interestAmount,
       dateTime: receipt.dateTime,
+      nextPaymentDate: receipt.nextPaymentDate,
+      isFullyPaid: receipt.isFullyPaid,
       signature: receipt.signature,
       qrData: receipt.qrData,
     );
@@ -59,6 +63,10 @@ class ReceiptModel extends Receipt {
       remainingCapital: (map['remaining_capital'] as num).toDouble(),
       interestAmount: (map['interest_amount'] as num).toDouble(),
       dateTime: DateTime.parse(map['date_time'] as String),
+      nextPaymentDate: map['next_payment_date'] != null
+          ? DateTime.parse(map['next_payment_date'] as String)
+          : null,
+      isFullyPaid: (map['is_fully_paid'] as int?) == 1,
       signature: map['signature'] as String?,
       qrData: map['qr_data'] as String?,
     );
@@ -80,6 +88,8 @@ class ReceiptModel extends Receipt {
       'remaining_capital': remainingCapital,
       'interest_amount': interestAmount,
       'date_time': dateTime.toIso8601String(),
+      'next_payment_date': nextPaymentDate?.toIso8601String(),
+      'is_fully_paid': isFullyPaid ? 1 : 0,
       'signature': signature,
       'qr_data': qrData,
     };
@@ -100,6 +110,8 @@ class ReceiptModel extends Receipt {
         remainingCapital: remainingCapital,
         interestAmount: interestAmount,
         dateTime: dateTime,
+        nextPaymentDate: nextPaymentDate,
+        isFullyPaid: isFullyPaid,
         signature: signature,
         qrData: qrData,
       );

@@ -13,6 +13,8 @@ class Receipt {
   final double remainingCapital;
   final double interestAmount;
   final DateTime dateTime;
+  final DateTime? nextPaymentDate;
+  final bool isFullyPaid;
   final String? signature;
   final String? qrData;
 
@@ -31,6 +33,8 @@ class Receipt {
     required this.remainingCapital,
     required this.interestAmount,
     required this.dateTime,
+    this.nextPaymentDate,
+    this.isFullyPaid = false,
     this.signature,
     this.qrData,
   });
@@ -50,6 +54,8 @@ class Receipt {
     double? remainingCapital,
     double? interestAmount,
     DateTime? dateTime,
+    DateTime? nextPaymentDate,
+    bool? isFullyPaid,
     String? signature,
     String? qrData,
   }) {
@@ -68,6 +74,8 @@ class Receipt {
       remainingCapital: remainingCapital ?? this.remainingCapital,
       interestAmount: interestAmount ?? this.interestAmount,
       dateTime: dateTime ?? this.dateTime,
+      nextPaymentDate: nextPaymentDate ?? this.nextPaymentDate,
+      isFullyPaid: isFullyPaid ?? this.isFullyPaid,
       signature: signature ?? this.signature,
       qrData: qrData ?? this.qrData,
     );

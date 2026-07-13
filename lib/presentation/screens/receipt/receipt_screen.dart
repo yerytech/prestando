@@ -1,6 +1,5 @@
 import 'dart:io';
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +22,7 @@ class ReceiptScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final r = receipt;
 
     return Scaffold(
       appBar: AppBar(
@@ -44,7 +44,7 @@ class ReceiptScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            _buildReceiptCard(theme),
+            _buildReceiptCard(theme, r),
             const SizedBox(height: 24),
             Row(
               children: [
@@ -65,15 +65,22 @@ class ReceiptScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _shareWhatsApp(context, r),
+                icon: const Icon(Icons.chat, size: 18),
+                label: const Text('Enviar por WhatsApp'),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildReceiptCard(ThemeData theme) {
-    final r = receipt;
-
+  Widget _buildReceiptCard(ThemeData theme, Receipt r) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -102,6 +109,13 @@ class ReceiptScreen extends ConsumerWidget {
           _buildBreakdown(theme, r),
           _buildDivider(theme),
           _buildBalances(theme, r),
+          if (r.isFullyPaid) ...[
+            _buildDivider(theme),
+            _buildPaidBadge(theme),
+          ] else if (r.nextPaymentDate != null) ...[
+            _buildDivider(theme),
+            _buildNextPayment(theme, r),
+          ],
           if (r.qrData != null) ...[
             _buildDivider(theme),
             _buildQrSection(theme, r),
@@ -257,6 +271,74 @@ class ReceiptScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildPaidBadge(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: Colors.green.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
+        ),
+        child: Column(
+          children: [
+            Icon(Icons.check_circle, color: Colors.green, size: 40),
+            const SizedBox(height: 8),
+            Text(
+              'PRESTAMO SALDADO',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: Colors.green,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Este prestamo ha sido pagado en su totalidad',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: Colors.green.withValues(alpha: 0.8),
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNextPayment(ThemeData theme, Receipt r) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Proximo Pago',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _labelValueRow(
+            theme,
+            'Fecha:',
+            AppDateUtils.formatDate(r.nextPaymentDate!),
+            valueColor: Colors.orange,
+          ),
+          const SizedBox(height: 4),
+          _labelValueRow(
+            theme,
+            'Pendiente:',
+            NumberUtils.formatCurrency(r.currentBalance),
+            valueColor: Colors.red,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildQrSection(ThemeData theme, Receipt r) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -364,6 +446,43 @@ class ReceiptScreen extends ConsumerWidget {
     }
   }
 
+  void _shareWhatsApp(BuildContext context, Receipt r) {
+    final message = _whatsappMessage(r);
+    Share.share(
+      message,
+      subject: 'Recibo de Pago - ${r.clientName}',
+    );
+  }
+
+  String _whatsappMessage(Receipt r) {
+    final buffer = StringBuffer();
+    buffer.writeln('*${r.businessName}*');
+    buffer.writeln('*RECIBO DE PAGO*');
+    buffer.writeln('No. ${r.receiptNumber}');
+    buffer.writeln('Fecha: ${AppDateUtils.formatDateTime(r.dateTime)}');
+    buffer.writeln('');
+    buffer.writeln('*Cliente:* ${r.clientName}');
+    buffer.writeln('*Cedula/ID:* ${r.clientIdNumber}');
+    buffer.writeln('');
+    buffer.writeln('*Monto Pagado:* ${NumberUtils.formatCurrency(r.amountPaid)}');
+    buffer.writeln('  - Interes: ${NumberUtils.formatCurrency(r.interestAmount)}');
+    buffer.writeln('  - Capital: ${NumberUtils.formatCurrency(r.amountPaid - r.interestAmount)}');
+    buffer.writeln('');
+    buffer.writeln('*Balance Anterior:* ${NumberUtils.formatCurrency(r.previousBalance)}');
+    buffer.writeln('*Balance Actual:* ${NumberUtils.formatCurrency(r.currentBalance)}');
+    buffer.writeln('*Capital Restante:* ${NumberUtils.formatCurrency(r.remainingCapital)}');
+    if (r.isFullyPaid) {
+      buffer.writeln('');
+      buffer.writeln('*¡PRESTAMO SALDADO!*');
+    } else if (r.nextPaymentDate != null) {
+      buffer.writeln('');
+      buffer.writeln('*Proximo Pago:* ${AppDateUtils.formatDate(r.nextPaymentDate!)}');
+    }
+    buffer.writeln('');
+    buffer.writeln('Gracias por su pago');
+    return buffer.toString();
+  }
+
   Future<Uint8List> _generatePdf() async {
     final pdf = pw.Document();
     final r = receipt;
@@ -460,6 +579,33 @@ class ReceiptScreen extends ConsumerWidget {
                     pw.Text(NumberUtils.formatCurrency(r.remainingCapital)),
                   ],
                 ),
+                if (r.isFullyPaid) ...[
+                  pw.SizedBox(height: 12),
+                  pw.Container(
+                    padding: pw.EdgeInsets.all(8),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(color: PdfColors.green),
+                      borderRadius: pw.BorderRadius.circular(8),
+                    ),
+                    child: pw.Text(
+                      'PRESTAMO SALDADO',
+                      style: pw.TextStyle(
+                        fontSize: 16,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.green,
+                      ),
+                    ),
+                  ),
+                ] else if (r.nextPaymentDate != null) ...[
+                  pw.SizedBox(height: 8),
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text('Proximo Pago:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                      pw.Text(AppDateUtils.formatDate(r.nextPaymentDate!)),
+                    ],
+                  ),
+                ],
                 pw.SizedBox(height: 16),
                 pw.Text(
                   'Gracias por su pago',

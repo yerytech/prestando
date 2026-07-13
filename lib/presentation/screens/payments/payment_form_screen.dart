@@ -38,7 +38,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
     _amountController = TextEditingController();
     _notesController = TextEditingController();
     _amountController.addListener(_onUpdatePreview);
-    _loadLoan();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadLoan());
   }
 
   @override

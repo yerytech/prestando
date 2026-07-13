@@ -59,8 +59,11 @@ class PaymentRepositoryImpl implements PaymentRepository {
       if (loanResult == null) return Left(NotFoundFailure(message: 'Préstamo no encontrado'));
       final client = await _getClientById(loanResult.clientId);
 
-      final previousBalance = loanResult.totalAmount - loanResult.capitalPaid - loanResult.interestPaid;
-      final newBalance = previousBalance - payment.amount;
+      final prevCapitalPaid = loanResult.capitalPaid - payment.capitalAmount;
+      final prevInterestPaid = loanResult.interestPaid - payment.interestAmount;
+      final previousBalance = loanResult.totalAmount - prevCapitalPaid - prevInterestPaid;
+      final newBalance = loanResult.totalAmount - loanResult.capitalPaid - loanResult.interestPaid;
+      final isFullyPaid = newBalance <= 0;
 
       final receipt = ReceiptModel(
         receiptNumber: _generateReceiptNumber(),
@@ -76,6 +79,8 @@ class PaymentRepositoryImpl implements PaymentRepository {
         remainingCapital: loanResult.capital - loanResult.capitalPaid,
         interestAmount: payment.interestAmount,
         dateTime: DateTime.now(),
+        nextPaymentDate: isFullyPaid ? null : loanResult.nextPaymentDate,
+        isFullyPaid: isFullyPaid,
       );
 
       final saved = await localDataSource.generateReceipt(receipt);
