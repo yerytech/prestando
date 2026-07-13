@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prestando/core/utils/validators.dart';
 import 'package:prestando/domain/entities/client.dart';
+import 'package:prestando/presentation/providers/client_providers.dart';
 
 class ClientFormScreen extends ConsumerStatefulWidget {
   final Client? client;
@@ -52,16 +53,46 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
     setState(() => _isSaving = true);
 
     try {
-      await Future.delayed(const Duration(milliseconds: 300));
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_isEditing ? 'Cliente actualizado' : 'Cliente creado'),
-          backgroundColor: Colors.green,
-        ),
+      final client = Client(
+        id: widget.client?.id,
+        nombre: _nombreController.text.trim(),
+        apellido: _apellidoController.text.trim(),
+        cedula: _cedulaController.text.trim(),
+        telefono: _telefonoController.text.trim(),
+        direccion: _direccionController.text.trim().isEmpty
+            ? null
+            : _direccionController.text.trim(),
+        nota: _notaController.text.trim().isEmpty
+            ? null
+            : _notaController.text.trim(),
       );
-      Navigator.pop(context, true);
+
+      final notifier = ref.read(clientListProvider.notifier);
+      final result = _isEditing
+          ? await notifier.updateClient(client)
+          : await notifier.addClient(client);
+
+      result.fold(
+        (failure) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error: ${failure.message}'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        },
+        (_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(_isEditing ? 'Cliente actualizado' : 'Cliente creado'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          Navigator.pop(context, true);
+        },
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

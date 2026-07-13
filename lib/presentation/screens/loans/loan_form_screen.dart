@@ -6,6 +6,7 @@ import 'package:prestando/core/utils/number_utils.dart';
 import 'package:prestando/core/utils/validators.dart';
 import 'package:prestando/domain/entities/client.dart';
 import 'package:prestando/domain/entities/loan.dart';
+import 'package:prestando/presentation/providers/loan_providers.dart';
 
 class LoanFormScreen extends ConsumerStatefulWidget {
   final Client? preselectedClient;
@@ -105,16 +106,42 @@ class _LoanFormScreenState extends ConsumerState<LoanFormScreen> {
     setState(() => _isSaving = true);
 
     try {
-      await Future.delayed(const Duration(milliseconds: 300));
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Prestamo creado exitosamente'),
-          backgroundColor: Colors.green,
-        ),
+      final loan = Loan(
+        clientId: _selectedClient!.id!,
+        capital: _capital,
+        interestRate: _interestRate,
+        loanDate: _loanDate,
+        type: _loanType,
+        cumulativeInterest: _cumulativeInterest,
+        notes: _notesController.text.trim().isEmpty
+            ? null
+            : _notesController.text.trim(),
       );
-      Navigator.pop(context, true);
+
+      final notifier = ref.read(loanListProvider.notifier);
+      final result = await notifier.createLoan(loan);
+
+      result.fold(
+        (failure) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error: ${failure.message}'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        },
+        (_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Prestamo creado exitosamente'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          Navigator.pop(context, true);
+        },
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

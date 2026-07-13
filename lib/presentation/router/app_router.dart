@@ -7,6 +7,7 @@ import 'package:prestando/presentation/screens/calendar/calendar_screen.dart';
 import 'package:prestando/presentation/screens/clients/client_detail_screen.dart';
 import 'package:prestando/presentation/screens/clients/client_form_screen.dart';
 import 'package:prestando/presentation/screens/clients/client_list_screen.dart';
+import 'package:prestando/presentation/screens/clients/client_select_screen.dart';
 import 'package:prestando/presentation/screens/dashboard/dashboard_screen.dart';
 import 'package:prestando/presentation/screens/loans/loan_detail_screen.dart';
 import 'package:prestando/presentation/screens/loans/loan_form_screen.dart';
@@ -38,6 +39,7 @@ class AppRouter {
           settings: settings,
         );
 
+      case '/client/new':
       case '/clients/new':
         return MaterialPageRoute(
           builder: (_) => const ClientFormScreen(),
@@ -51,6 +53,7 @@ class AppRouter {
           settings: settings,
         );
 
+      case '/client/detail':
       case '/clients/detail':
       case '/clients/':
         final client = settings.arguments as Client;
@@ -59,6 +62,13 @@ class AppRouter {
           settings: settings,
         );
 
+      case '/client/select':
+        return MaterialPageRoute(
+          builder: (_) => const ClientSelectScreen(),
+          settings: settings,
+        );
+
+      case '/loan/new':
       case '/loans/new':
         final client = settings.arguments as Client?;
         return MaterialPageRoute(
