@@ -1,0 +1,120 @@
+import 'package:sqflite/sqflite.dart';
+import '../../core/constants/db_constants.dart';
+import '../../domain/entities/receipt.dart';
+
+class ReceiptModel extends Receipt {
+  const ReceiptModel({
+    super.id,
+    required super.receiptNumber,
+    required super.paymentId,
+    required super.loanId,
+    required super.clientId,
+    required super.businessName,
+    required super.clientName,
+    required super.clientIdNumber,
+    required super.amountPaid,
+    required super.previousBalance,
+    required super.currentBalance,
+    required super.remainingCapital,
+    required super.interestAmount,
+    required super.dateTime,
+    super.signature,
+    super.qrData,
+  });
+
+  factory ReceiptModel.fromEntity(Receipt receipt) {
+    return ReceiptModel(
+      id: receipt.id,
+      receiptNumber: receipt.receiptNumber,
+      paymentId: receipt.paymentId,
+      loanId: receipt.loanId,
+      clientId: receipt.clientId,
+      businessName: receipt.businessName,
+      clientName: receipt.clientName,
+      clientIdNumber: receipt.clientIdNumber,
+      amountPaid: receipt.amountPaid,
+      previousBalance: receipt.previousBalance,
+      currentBalance: receipt.currentBalance,
+      remainingCapital: receipt.remainingCapital,
+      interestAmount: receipt.interestAmount,
+      dateTime: receipt.dateTime,
+      signature: receipt.signature,
+      qrData: receipt.qrData,
+    );
+  }
+
+  factory ReceiptModel.fromMap(Map<String, dynamic> map) {
+    return ReceiptModel(
+      id: map['id'] as int?,
+      receiptNumber: map['receipt_number'] as String,
+      paymentId: map['payment_id'] as int,
+      loanId: map['loan_id'] as int,
+      clientId: map['client_id'] as int,
+      businessName: map['business_name'] as String,
+      clientName: map['client_name'] as String,
+      clientIdNumber: map['client_id_number'] as String,
+      amountPaid: (map['amount_paid'] as num).toDouble(),
+      previousBalance: (map['previous_balance'] as num).toDouble(),
+      currentBalance: (map['current_balance'] as num).toDouble(),
+      remainingCapital: (map['remaining_capital'] as num).toDouble(),
+      interestAmount: (map['interest_amount'] as num).toDouble(),
+      dateTime: DateTime.parse(map['date_time'] as String),
+      signature: map['signature'] as String?,
+      qrData: map['qr_data'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      if (id != null) 'id': id,
+      'receipt_number': receiptNumber,
+      'payment_id': paymentId,
+      'loan_id': loanId,
+      'client_id': clientId,
+      'business_name': businessName,
+      'client_name': clientName,
+      'client_id_number': clientIdNumber,
+      'amount_paid': amountPaid,
+      'previous_balance': previousBalance,
+      'current_balance': currentBalance,
+      'remaining_capital': remainingCapital,
+      'interest_amount': interestAmount,
+      'date_time': dateTime.toIso8601String(),
+      'signature': signature,
+      'qr_data': qrData,
+    };
+  }
+
+  Receipt toEntity() => Receipt(
+        id: id,
+        receiptNumber: receiptNumber,
+        paymentId: paymentId,
+        loanId: loanId,
+        clientId: clientId,
+        businessName: businessName,
+        clientName: clientName,
+        clientIdNumber: clientIdNumber,
+        amountPaid: amountPaid,
+        previousBalance: previousBalance,
+        currentBalance: currentBalance,
+        remainingCapital: remainingCapital,
+        interestAmount: interestAmount,
+        dateTime: dateTime,
+        signature: signature,
+        qrData: qrData,
+      );
+
+  static Future<ReceiptModel?> getByPaymentId(Database db, int paymentId) async {
+    final maps = await db.query(
+      DbConstants.tableReceipts,
+      where: 'payment_id = ?',
+      whereArgs: [paymentId],
+    );
+    if (maps.isEmpty) return null;
+    return ReceiptModel.fromMap(maps.first);
+  }
+
+  static Future<int> insert(Database db, ReceiptModel receipt) async {
+    return db.insert(DbConstants.tableReceipts, receipt.toMap());
+  }
+}

@@ -1,0 +1,492 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:prestando/core/utils/date_utils.dart';
+import 'package:prestando/core/utils/number_utils.dart';
+import 'package:prestando/domain/entities/loan.dart';
+import 'package:prestando/domain/entities/payment.dart';
+
+class LoanDetailScreen extends ConsumerStatefulWidget {
+  final Loan loan;
+
+  const LoanDetailScreen({super.key, required this.loan});
+
+  @override
+  ConsumerState<LoanDetailScreen> createState() => _LoanDetailScreenState();
+}
+
+class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
+  final List<Payment> _payments = [];
+  bool _isLoading = true;
+  String? _clientName;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
+
+    try {
+      await Future.delayed(const Duration(milliseconds: 200));
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Color _statusColor(LoanStatus status) {
+    switch (status) {
+      case LoanStatus.active:
+        return Colors.green;
+      case LoanStatus.paid:
+        return Colors.blue;
+      case LoanStatus.overdue:
+        return Colors.orange;
+      case LoanStatus.defaulted:
+        return Colors.red;
+      case LoanStatus.cancelled:
+        return Colors.grey;
+    }
+  }
+
+  String _statusLabel(LoanStatus status) {
+    switch (status) {
+      case LoanStatus.active:
+        return 'Activo';
+      case LoanStatus.paid:
+        return 'Pagado';
+      case LoanStatus.overdue:
+        return 'Vencido';
+      case LoanStatus.defaulted:
+        return 'Moroso';
+      case LoanStatus.cancelled:
+        return 'Cancelado';
+    }
+  }
+
+  String _typeLabel(LoanType type) {
+    return type == LoanType.weekly ? 'Semanal' : 'Mensual';
+  }
+
+  double get _totalPaid =>
+      _payments.fold(0.0, (sum, p) => sum + p.amount);
+
+  double get _progress =>
+      widget.loan.totalAmount > 0
+          ? (_totalPaid / widget.loan.totalAmount).clamp(0.0, 1.0)
+          : 0.0;
+
+  String? get _nextPaymentDateLabel {
+    if (widget.loan.nextPaymentDate == null) return null;
+    final next = widget.loan.nextPaymentDate!;
+    if (AppDateUtils.isToday(next)) return 'Hoy';
+    if (AppDateUtils.isTomorrow(next)) return 'Manana';
+    return AppDateUtils.formatDate(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final loan = widget.loan;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Detalle del Prestamo'),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadData,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: theme.colorScheme.primaryContainer,
+                        child: Icon(
+                          Icons.person,
+                          color: theme.colorScheme.onPrimaryContainer,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _clientName ?? 'Cliente #${loan.clientId}',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _statusColor(loan.status).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                _statusLabel(loan.status),
+                                style: TextStyle(
+                                  color: _statusColor(loan.status),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            _typeLabel(loan.type),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          Text(
+                            AppDateUtils.formatDate(loan.loanDate),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.summarize, size: 20, color: theme.colorScheme.primary),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Resumen',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _summaryRow('Capital', NumberUtils.formatCurrency(loan.capital), theme),
+                      const SizedBox(height: 8),
+                      _summaryRow('Interes', NumberUtils.formatCurrency(loan.calculatedInterest), theme),
+                      const Divider(height: 24),
+                      _summaryRow('Monto Total', NumberUtils.formatCurrency(loan.totalAmount), theme, isTotal: true),
+                      const SizedBox(height: 8),
+                      _summaryRow('Total Pagado', NumberUtils.formatCurrency(_totalPaid), theme,
+                          valueColor: Colors.green),
+                      _summaryRow('Saldo Pendiente', NumberUtils.formatCurrency(loan.balance), theme,
+                          valueColor: loan.balance > 0 ? Colors.red : Colors.green),
+                      if (loan.cumulativeInterest && loan.accruedInterest > 0) ...[
+                        const Divider(height: 24),
+                        _summaryRow(
+                          'Intereses Acumulados',
+                          NumberUtils.formatCurrency(loan.accruedInterest),
+                          theme,
+                          valueColor: Colors.orange,
+                        ),
+                        _summaryRow(
+                          'Total con Acumulados',
+                          NumberUtils.formatCurrency(loan.totalWithAccrued),
+                          theme,
+                          isTotal: true,
+                          valueColor: Colors.orange,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Progreso de Pago',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            '${(_progress * 100).toStringAsFixed(1)}%',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: _progress,
+                          minHeight: 12,
+                          backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            _progress >= 1.0 ? Colors.green : theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Pagado: ${NumberUtils.formatCurrency(_totalPaid)}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          Text(
+                            'Total: ${NumberUtils.formatCurrency(loan.totalAmount)}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (loan.nextPaymentDate != null)
+                Card(
+                  color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.event,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Proximo Pago',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                              ),
+                            ),
+                            Text(
+                              _nextPaymentDateLabel ?? '',
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Pagos Realizados',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () async {
+                      final result = await Navigator.pushNamed(
+                        context,
+                        '/payment/new',
+                        arguments: loan,
+                      );
+                      if (result == true && mounted) _loadData();
+                    },
+                    icon: const Icon(Icons.payments, size: 18),
+                    label: const Text('Registrar Pago'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _buildPaymentsList(theme),
+              const SizedBox(height: 16),
+              if (loan.notes != null && loan.notes!.isNotEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.note, size: 20, color: theme.colorScheme.primary),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Notas',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(loan.notes!),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaymentsList(ThemeData theme) {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_payments.isEmpty) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Center(
+            child: Column(
+              children: [
+                Icon(
+                  Icons.payments_outlined,
+                  size: 48,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Sin pagos registrados',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: List.generate(_payments.length, (index) {
+        final payment = _payments[index];
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    Icons.payments,
+                    color: theme.colorScheme.primary,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        NumberUtils.formatCurrency(payment.amount),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        AppDateUtils.formatDate(payment.paymentDate),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (payment.receiptNumber != null)
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pushNamed(
+                        context,
+                        '/receipt/view',
+                        arguments: payment,
+                      );
+                    },
+                    icon: const Icon(Icons.receipt, size: 16),
+                    label: const Text('Recibo'),
+                  ),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _summaryRow(
+    String label,
+    String value,
+    ThemeData theme, {
+    bool isTotal = false,
+    Color? valueColor,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: isTotal ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+        Text(
+          value,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: isTotal ? FontWeight.bold : FontWeight.w600,
+            color: valueColor ?? (isTotal ? theme.colorScheme.primary : null),
+          ),
+        ),
+      ],
+    );
+  }
+}

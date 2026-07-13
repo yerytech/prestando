@@ -1,0 +1,75 @@
+class Receipt {
+  final int? id;
+  final String receiptNumber;
+  final int paymentId;
+  final int loanId;
+  final int clientId;
+  final String businessName;
+  final String clientName;
+  final String clientIdNumber;
+  final double amountPaid;
+  final double previousBalance;
+  final double currentBalance;
+  final double remainingCapital;
+  final double interestAmount;
+  final DateTime dateTime;
+  final String? signature;
+  final String? qrData;
+
+  const Receipt({
+    this.id,
+    required this.receiptNumber,
+    required this.paymentId,
+    required this.loanId,
+    required this.clientId,
+    required this.businessName,
+    required this.clientName,
+    required this.clientIdNumber,
+    required this.amountPaid,
+    required this.previousBalance,
+    required this.currentBalance,
+    required this.remainingCapital,
+    required this.interestAmount,
+    required this.dateTime,
+    this.signature,
+    this.qrData,
+  });
+
+  Receipt copyWith({
+    int? id,
+    String? receiptNumber,
+    int? paymentId,
+    int? loanId,
+    int? clientId,
+    String? businessName,
+    String? clientName,
+    String? clientIdNumber,
+    double? amountPaid,
+    double? previousBalance,
+    double? currentBalance,
+    double? remainingCapital,
+    double? interestAmount,
+    DateTime? dateTime,
+    String? signature,
+    String? qrData,
+  }) {
+    return Receipt(
+      id: id ?? this.id,
+      receiptNumber: receiptNumber ?? this.receiptNumber,
+      paymentId: paymentId ?? this.paymentId,
+      loanId: loanId ?? this.loanId,
+      clientId: clientId ?? this.clientId,
+      businessName: businessName ?? this.businessName,
+      clientName: clientName ?? this.clientName,
+      clientIdNumber: clientIdNumber ?? this.clientIdNumber,
+      amountPaid: amountPaid ?? this.amountPaid,
+      previousBalance: previousBalance ?? this.previousBalance,
+      currentBalance: currentBalance ?? this.currentBalance,
+      remainingCapital: remainingCapital ?? this.remainingCapital,
+      interestAmount: interestAmount ?? this.interestAmount,
+      dateTime: dateTime ?? this.dateTime,
+      signature: signature ?? this.signature,
+      qrData: qrData ?? this.qrData,
+    );
+  }
+}
