@@ -18,7 +18,7 @@ class QrUtils {
       'id': clientId,
       'amount': amount.toStringAsFixed(2),
       'date': date.toIso8601String(),
-      if (businessName != null) 'business': businessName,
+      'business':? businessName,
     };
     return jsonEncode(data);
   }

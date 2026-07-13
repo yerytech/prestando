@@ -359,9 +359,8 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                     validator: Validators.validateAmount,
                   ),
                   const SizedBox(height: 16),
-                  // ignore: deprecated_member_use
                   DropdownButtonFormField<String>(
-                    value: _paymentMethod,
+                    initialValue: _paymentMethod,
                     decoration: const InputDecoration(
                       labelText: 'Método de Pago',
                       prefixIcon: Icon(Icons.payment),

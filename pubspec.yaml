@@ -22,8 +22,6 @@ dependencies:
   # Google Services
   google_sign_in: ^6.3.0
   googleapis: ^13.2.0
-  googleapis_auth: ^1.6.0
-  extension_google_sign_in_as_googleapis_auth: ^2.0.13
   
   # PDF Generation
   pdf: ^3.11.3

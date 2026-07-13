@@ -202,7 +202,7 @@ class BackupRepositoryImpl implements BackupRepository {
         DbConstants.tableBusinessSettings,
         {
           'auto_backup_enabled': enabled ? 1 : 0,
-          if (intervalHours != null) 'backup_interval_hours': intervalHours,
+          'backup_interval_hours':? intervalHours,
         },
         where: 'id = ?',
         whereArgs: [1],

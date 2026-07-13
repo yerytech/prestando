@@ -62,7 +62,7 @@ lib/
 1. Crea un proyecto en [Google Cloud Console](https://console.cloud.google.com/).
 2. Configura las credenciales OAuth 2.0 para Android y iOS.
 3. Reemplaza `YOUR_CLIENT_ID` y `YOUR_IOS_CLIENT_ID` en `ios/Runner/Info.plist`.
-4. Configura el archivo `android/app/google-services.json` si usas Firebase.
+4. No requiere Firebase. La autenticación usa Google Sign-In directamente y el backup usa Google Drive API.
 
 ## Licencia
 
