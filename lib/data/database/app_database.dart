@@ -99,6 +99,8 @@ class AppDatabase {
         remaining_capital REAL NOT NULL,
         interest_amount REAL NOT NULL,
         date_time TEXT NOT NULL,
+        next_payment_date TEXT,
+        is_fully_paid INTEGER NOT NULL DEFAULT 0,
         signature TEXT,
         qr_data TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -204,6 +206,16 @@ class AppDatabase {
       await db.execute('''
         ALTER TABLE ${DbConstants.tableReceipts}
         ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'Efectivo'
+      ''');
+    }
+    if (oldVersion < 3) {
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tableReceipts}
+        ADD COLUMN next_payment_date TEXT
+      ''');
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tableReceipts}
+        ADD COLUMN is_fully_paid INTEGER NOT NULL DEFAULT 0
       ''');
     }
   }
