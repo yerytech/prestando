@@ -20,111 +20,141 @@ class AppRouter {
   AppRouter._();
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
-    switch (settings.name) {
-      case '/':
-        return MaterialPageRoute(
-          builder: (_) => const SplashScreen(),
-          settings: settings,
-        );
+    final routeName = settings.name ?? '/';
 
-      case '/dashboard':
-        return MaterialPageRoute(
-          builder: (_) => const DashboardScreen(),
-          settings: settings,
-        );
+    if (routeName == '/' || routeName == '/splash') {
+      return MaterialPageRoute(
+        builder: (_) => const SplashScreen(),
+        settings: settings,
+      );
+    }
 
-      case '/clients':
-        return MaterialPageRoute(
-          builder: (_) => const ClientListScreen(),
-          settings: settings,
-        );
+    if (routeName == '/dashboard') {
+      return MaterialPageRoute(
+        builder: (_) => const DashboardScreen(),
+        settings: settings,
+      );
+    }
 
-      case '/client/new':
-      case '/clients/new':
-        return MaterialPageRoute(
-          builder: (_) => const ClientFormScreen(),
-          settings: settings,
-        );
+    if (routeName == '/clients') {
+      return MaterialPageRoute(
+        builder: (_) => const ClientListScreen(),
+        settings: settings,
+      );
+    }
 
-      case '/clients/edit':
-        final client = settings.arguments as Client;
-        return MaterialPageRoute(
-          builder: (_) => ClientFormScreen(client: client),
-          settings: settings,
-        );
+    if (routeName == '/client/new' || routeName == '/clients/new') {
+      return MaterialPageRoute(
+        builder: (_) => const ClientFormScreen(),
+        settings: settings,
+      );
+    }
 
-      case '/client/detail':
-      case '/clients/detail':
-      case '/clients/':
-        final client = settings.arguments as Client;
-        return MaterialPageRoute(
-          builder: (_) => ClientDetailScreen(client: client),
-          settings: settings,
-        );
+    if (routeName == '/clients/edit') {
+      final client = settings.arguments as Client;
+      return MaterialPageRoute(
+        builder: (_) => ClientFormScreen(client: client),
+        settings: settings,
+      );
+    }
 
-      case '/client/select':
-        return MaterialPageRoute(
-          builder: (_) => const ClientSelectScreen(),
-          settings: settings,
-        );
+    if (routeName == '/client/detail' ||
+        routeName == '/clients/detail' ||
+        routeName == '/clients/') {
+      final client = settings.arguments as Client;
+      return MaterialPageRoute(
+        builder: (_) => ClientDetailScreen(client: client),
+        settings: settings,
+      );
+    }
 
-      case '/loan/new':
-      case '/loans/new':
-        final client = settings.arguments as Client?;
-        return MaterialPageRoute(
-          builder: (_) => LoanFormScreen(preselectedClient: client),
-          settings: settings,
-        );
+    if (routeName == '/client/select') {
+      return MaterialPageRoute(
+        builder: (_) => const ClientSelectScreen(),
+        settings: settings,
+      );
+    }
 
-      case '/loans/detail':
-      case '/loans/':
-        final loan = settings.arguments as Loan;
-        return MaterialPageRoute(
-          builder: (_) => LoanDetailScreen(loan: loan),
-          settings: settings,
-        );
+    if (routeName == '/client/new/loan' || routeName == '/clients/new/loan') {
+      final client = settings.arguments as Client?;
+      return MaterialPageRoute(
+        builder: (_) => LoanFormScreen(preselectedClient: client),
+        settings: settings,
+      );
+    }
 
-      case '/payments/new':
-        final args = settings.arguments as Map<String, dynamic>;
+    if (routeName == '/loan/new' || routeName == '/loans/new') {
+      final client = settings.arguments as Client?;
+      return MaterialPageRoute(
+        builder: (_) => LoanFormScreen(preselectedClient: client),
+        settings: settings,
+      );
+    }
+
+    if (routeName == '/loan/detail' ||
+        routeName == '/loans/detail' ||
+        routeName == '/loans/') {
+      final loan = settings.arguments as Loan;
+      return MaterialPageRoute(
+        builder: (_) => LoanDetailScreen(loan: loan),
+        settings: settings,
+      );
+    }
+
+    if (routeName == '/payment/new' || routeName == '/payments/new') {
+      final args = settings.arguments;
+      if (args is Loan) {
         return MaterialPageRoute(
           builder: (_) => PaymentFormScreen(
-            loanId: args['loanId'] as int,
-            clientName: args['clientName'] as String,
+            loanId: args.id!,
+            clientName: '',
           ),
           settings: settings,
         );
-
-      case '/receipt/':
-        final receipt = settings.arguments as Receipt;
-        return MaterialPageRoute(
-          builder: (_) => ReceiptScreen(receipt: receipt),
-          settings: settings,
-        );
-
-      case '/calendar':
-        return MaterialPageRoute(
-          builder: (_) => const CalendarScreen(),
-          settings: settings,
-        );
-
-      case '/backup':
-        return MaterialPageRoute(
-          builder: (_) => const BackUpScreen(),
-          settings: settings,
-        );
-
-      case '/settings':
-        return MaterialPageRoute(
-          builder: (_) => const SettingsScreen(),
-          settings: settings,
-        );
-
-      default:
-        return MaterialPageRoute(
-          builder: (_) => const SplashScreen(),
-          settings: settings,
-        );
+      }
+      final map = args as Map<String, dynamic>;
+      return MaterialPageRoute(
+        builder: (_) => PaymentFormScreen(
+          loanId: map['loanId'] as int,
+          clientName: map['clientName'] as String,
+        ),
+        settings: settings,
+      );
     }
+
+    if (routeName.startsWith('/receipt/')) {
+      final receipt = settings.arguments as Receipt;
+      return MaterialPageRoute(
+        builder: (_) => ReceiptScreen(receipt: receipt),
+        settings: settings,
+      );
+    }
+
+    if (routeName == '/calendar') {
+      return MaterialPageRoute(
+        builder: (_) => const CalendarScreen(),
+        settings: settings,
+      );
+    }
+
+    if (routeName == '/backup') {
+      return MaterialPageRoute(
+        builder: (_) => const BackUpScreen(),
+        settings: settings,
+      );
+    }
+
+    if (routeName == '/settings') {
+      return MaterialPageRoute(
+        builder: (_) => const SettingsScreen(),
+        settings: settings,
+      );
+    }
+
+    return MaterialPageRoute(
+      builder: (_) => const SplashScreen(),
+      settings: settings,
+    );
   }
 
   static Map<String, dynamic> parseRouteParams(String route) {

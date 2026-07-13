@@ -324,7 +324,10 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
                       final result = await Navigator.pushNamed(
                         context,
                         '/payment/new',
-                        arguments: loan,
+                        arguments: {
+                          'loanId': loan.id,
+                          'clientName': _clientName ?? 'Cliente #${loan.clientId}',
+                        },
                       );
                       if (result == true && mounted) _loadData();
                     },

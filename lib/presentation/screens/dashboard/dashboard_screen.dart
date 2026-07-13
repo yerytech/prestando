@@ -298,7 +298,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 icon: Icons.payments,
                 label: 'Registrar Pago',
                 color: Colors.orange,
-                onTap: () {},
+                onTap: () => Navigator.pushNamed(context, '/clients'),
               ),
             ],
           ),
