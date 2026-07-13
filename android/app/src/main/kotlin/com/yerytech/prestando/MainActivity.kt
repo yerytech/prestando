@@ -1,4 +1,4 @@
-package com.prestapp.prestapp
+package com.yerytech.prestando
 
 import io.flutter.embedding.android.FlutterActivity
 
