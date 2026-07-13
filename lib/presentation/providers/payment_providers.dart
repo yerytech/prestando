@@ -111,7 +111,7 @@ class PaymentListNotifier extends ChangeNotifier {
 }
 
 final paymentListProvider =
-    ChangeNotifierProvider.autoDispose<PaymentListNotifier>((ref) {
+    ChangeNotifierProvider<PaymentListNotifier>((ref) {
   return PaymentListNotifier();
 });
 

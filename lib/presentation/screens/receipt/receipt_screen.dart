@@ -10,18 +10,23 @@ import 'package:prestando/core/utils/number_utils.dart';
 import 'package:prestando/domain/entities/receipt.dart';
 import 'package:prestando/presentation/providers/payment_providers.dart';
 
-class ReceiptScreen extends ConsumerWidget {
+class ReceiptScreen extends ConsumerStatefulWidget {
   final int paymentId;
+  const ReceiptScreen({super.key, required this.paymentId});
+
+  @override
+  ConsumerState<ReceiptScreen> createState() => _ReceiptScreenState();
+}
+
+class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   final _pdfService = PdfGenerationService();
   final _printService = ThermalPrintService();
   final _shareService = FileShareService();
 
-  ReceiptScreen({super.key, required this.paymentId});
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final receiptAsync = ref.watch(receiptByPaymentIdProvider(paymentId));
+    final receiptAsync = ref.watch(receiptByPaymentIdProvider(widget.paymentId));
 
     return receiptAsync.when(
       loading: () => Scaffold(
@@ -31,14 +36,66 @@ class ReceiptScreen extends ConsumerWidget {
       error: (err, _) => Scaffold(
         appBar: AppBar(title: const Text('Recibo')),
         body: Center(
-          child: Text('Error al cargar el recibo: $err'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_outline, size: 64, color: theme.colorScheme.error),
+              const SizedBox(height: 16),
+              Text('Error al cargar el recibo', style: theme.textTheme.bodyLarge),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Text(
+                  '$err',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => ref.invalidate(receiptByPaymentIdProvider(widget.paymentId)),
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('Reintentar'),
+              ),
+            ],
+          ),
         ),
       ),
       data: (receipt) {
         if (receipt == null) {
           return Scaffold(
             appBar: AppBar(title: const Text('Recibo')),
-            body: const Center(child: Text('Recibo no encontrado')),
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.receipt_long_outlined, size: 64,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.3)),
+                  const SizedBox(height: 16),
+                  Text('Recibo no encontrado', style: theme.textTheme.bodyLarge),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 32),
+                    child: Text(
+                      'No se encontro un recibo para este pago.\n'
+                      'Al registrar un pago se genera automaticamente un recibo.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => ref.invalidate(receiptByPaymentIdProvider(widget.paymentId)),
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Reintentar'),
+                  ),
+                ],
+              ),
+            ),
           );
         }
         return _buildScreen(context, theme, receipt);

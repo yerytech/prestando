@@ -165,7 +165,19 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
           paymentMethod: _paymentMethod,
         );
         receiptResult.fold(
-          (_) {},
+          (failure) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Error al generar recibo: ${failure.message}'),
+                backgroundColor: Colors.orange,
+                action: SnackBarAction(
+                  label: 'Cerrar',
+                  onPressed: () {},
+                ),
+              ),
+            );
+          },
           (receipt) => setState(() => _lastReceipt = receipt),
         );
 
