@@ -32,6 +32,7 @@ dependencies:
   # Sharing
   share_plus: ^10.1.4
   open_file: ^3.5.10
+  url_launcher: ^6.3.1
   
   # QR & Barcode
   qr_flutter: ^4.1.0

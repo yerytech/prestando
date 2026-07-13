@@ -140,6 +140,15 @@ class PaymentLocalDataSource {
     }
   }
 
+  Future<List<ReceiptModel>> getAllReceipts() async {
+    try {
+      final db = await _db;
+      return ReceiptModel.getAll(db);
+    } catch (e) {
+      throw DatabaseException(message: 'Error al obtener recibos: $e');
+    }
+  }
+
   Future<void> deletePayment(int id) async {
     try {
       final db = await _db;

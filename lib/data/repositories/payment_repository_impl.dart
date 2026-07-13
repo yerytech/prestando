@@ -1,8 +1,12 @@
 import 'package:dartz/dartz.dart';
+import 'package:uuid/uuid.dart';
+
 import '../../core/errors/failures.dart';
 import '../../core/constants/db_constants.dart';
+import '../../core/utils/qr_utils.dart';
 import '../../domain/entities/payment.dart';
 import '../../domain/entities/receipt.dart';
+import '../../domain/repositories/business_repository.dart';
 import '../../domain/repositories/payment_repository.dart';
 import '../database/app_database.dart';
 import '../models/client_model.dart';
@@ -10,7 +14,6 @@ import '../datasources/local/payment_local_datasource.dart';
 import '../datasources/local/loan_local_datasource.dart';
 import '../models/payment_model.dart';
 import '../models/receipt_model.dart';
-import '../../core/constants/app_constants.dart';
 
 class PaymentRepositoryImpl implements PaymentRepository {
   final PaymentLocalDataSource localDataSource;
@@ -58,19 +61,30 @@ class PaymentRepositoryImpl implements PaymentRepository {
       final loanResult = await loanLocalDataSource.getLoanById(payment.loanId);
       if (loanResult == null) return Left(NotFoundFailure(message: 'Préstamo no encontrado'));
       final client = await _getClientById(loanResult.clientId);
+      final business = await _getBusinessSettings();
 
       final prevCapitalPaid = loanResult.capitalPaid - payment.capitalAmount;
       final prevInterestPaid = loanResult.interestPaid - payment.interestAmount;
       final previousBalance = loanResult.totalAmount - prevCapitalPaid - prevInterestPaid;
       final newBalance = loanResult.totalAmount - loanResult.capitalPaid - loanResult.interestPaid;
       final isFullyPaid = newBalance <= 0;
+      final receiptNumber = _generateReceiptNumber();
+
+      final qrData = QrUtils.generateReceiptQrData(
+        receiptNumber: receiptNumber,
+        clientName: '${client?.nombre ?? ''} ${client?.apellido ?? ''}'.trim(),
+        clientId: client?.cedula ?? '',
+        amount: payment.amount,
+        date: DateTime.now(),
+        businessName: business.businessName,
+      );
 
       final receipt = ReceiptModel(
-        receiptNumber: _generateReceiptNumber(),
+        receiptNumber: receiptNumber,
         paymentId: payment.id!,
         loanId: payment.loanId,
         clientId: loanResult.clientId,
-        businessName: AppConstants.companyName,
+        businessName: business.businessName,
         clientName: '${client?.nombre ?? ''} ${client?.apellido ?? ''}'.trim(),
         clientIdNumber: client?.cedula ?? '',
         clientPhone: client?.telefono ?? '',
@@ -83,6 +97,7 @@ class PaymentRepositoryImpl implements PaymentRepository {
         dateTime: DateTime.now(),
         nextPaymentDate: isFullyPaid ? null : loanResult.nextPaymentDate,
         isFullyPaid: isFullyPaid,
+        qrData: qrData,
       );
 
       final saved = await localDataSource.generateReceipt(receipt);
@@ -98,6 +113,16 @@ class PaymentRepositoryImpl implements PaymentRepository {
       final receipt = await localDataSource.getReceiptByPaymentId(paymentId);
       if (receipt == null) return Left(NotFoundFailure());
       return Right(receipt.toEntity());
+    } catch (e) {
+      return Left(DatabaseFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<Receipt>>> getAllReceipts() async {
+    try {
+      final receipts = await localDataSource.getAllReceipts();
+      return Right(receipts.map((m) => m.toEntity()).toList());
     } catch (e) {
       return Left(DatabaseFailure(message: e.toString()));
     }
@@ -124,9 +149,8 @@ class PaymentRepositoryImpl implements PaymentRepository {
   }
 
   String _generateReceiptNumber() {
-    final now = DateTime.now();
-    final timestamp = now.millisecondsSinceEpoch.toString().substring(5);
-    return 'RCP-$timestamp';
+    const uuid = Uuid();
+    return 'RCP-${uuid.v4().substring(0, 8).toUpperCase()}';
   }
 
   Future<ClientModel?> _getClientById(int clientId) async {
@@ -141,6 +165,28 @@ class PaymentRepositoryImpl implements PaymentRepository {
       return ClientModel.fromMap(maps.first);
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<BusinessSettings> _getBusinessSettings() async {
+    try {
+      final db = await AppDatabase.database;
+      final maps = await db.query(
+        DbConstants.tableBusinessSettings,
+        where: 'id = ?',
+        whereArgs: [1],
+      );
+      if (maps.isEmpty) return const BusinessSettings();
+      final map = maps.first;
+      return BusinessSettings(
+        businessName: map['business_name'] as String? ?? 'Mi Negocio',
+        address: map['address'] as String?,
+        phone: map['phone'] as String?,
+        email: map['email'] as String?,
+        rnc: map['rnc'] as String?,
+      );
+    } catch (_) {
+      return const BusinessSettings();
     }
   }
 }

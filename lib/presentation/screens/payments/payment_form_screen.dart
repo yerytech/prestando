@@ -183,10 +183,18 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
       builder: (ctx) => AlertDialog(
         icon: Icon(Icons.check_circle, color: Colors.green, size: 64),
         title: const Text('Pago Registrado'),
-        content: Text(
-          'Monto: ${NumberUtils.formatCurrency(_amount)}\n'
-          'Cliente: ${widget.clientName}\n'
-          'Método de pago: $_paymentMethod',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _successDetail('Cliente', widget.clientName),
+            const SizedBox(height: 4),
+            _successDetail('Monto', NumberUtils.formatCurrency(_amount)),
+            const SizedBox(height: 4),
+            _successDetail('Método', _paymentMethod),
+            const SizedBox(height: 4),
+            _successDetail('Fecha', AppDateUtils.formatDate(_paymentDate)),
+          ],
         ),
         actions: [
           TextButton(
@@ -197,6 +205,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
             child: const Text('Cerrar'),
           ),
           if (_lastReceipt != null) ...[
+            const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: () {
                 Navigator.pop(ctx);
@@ -208,31 +217,104 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
               icon: const Icon(Icons.receipt, size: 18),
               label: const Text('Ver Recibo'),
             ),
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
+            Text(
+              'Acciones del Recibo',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 8),
             Row(
-              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _printReceipt(context);
-                  },
-                  icon: const Icon(Icons.print, size: 18),
-                  label: const Text('Imprimir'),
+                Expanded(
+                  child: _actionButton(
+                    icon: Icons.print,
+                    label: 'Imprimir',
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _printReceipt(context);
+                    },
+                  ),
                 ),
                 const SizedBox(width: 8),
-                TextButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _sharePdf(context);
-                  },
-                  icon: const Icon(Icons.share, size: 18),
-                  label: const Text('Compartir'),
+                Expanded(
+                  child: _actionButton(
+                    icon: Icons.picture_as_pdf,
+                    label: 'Compartir PDF',
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _sharePdf(context);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _actionButton(
+                    icon: Icons.chat,
+                    label: 'WhatsApp',
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _shareWhatsApp(context);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _actionButton(
+                    icon: Icons.share,
+                    label: 'Compartir en...',
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _shareText(context);
+                    },
+                  ),
                 ),
               ],
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _successDetail(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          '$label:',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+          ),
+        ),
+        Text(
+          value,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _actionButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 18),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
       ),
     );
   }
@@ -273,6 +355,84 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _shareWhatsApp(BuildContext context) async {
+    final r = _lastReceipt;
+    if (r == null) return;
+    try {
+      final message = _whatsappMessage(r);
+      final opened = await _shareService.shareWhatsApp(message);
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('WhatsApp no esta instalado. Se abrio el menu de compartir.'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al compartir: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _shareText(BuildContext context) async {
+    final r = _lastReceipt;
+    if (r == null) return;
+    try {
+      final message = _whatsappMessage(r);
+      await _shareService.shareText(
+        text: message,
+        subject: 'Recibo de Pago - ${r.clientName}',
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al compartir: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  String _whatsappMessage(Receipt r) {
+    final buffer = StringBuffer();
+    buffer.writeln('*${r.businessName}*');
+    buffer.writeln('*RECIBO DE PAGO*');
+    buffer.writeln('No. ${r.receiptNumber}');
+    buffer.writeln('Préstamo #${r.loanId}');
+    buffer.writeln('Fecha: ${AppDateUtils.formatDateTime(r.dateTime)}');
+    buffer.writeln('');
+    buffer.writeln('*Cliente:* ${r.clientName}');
+    buffer.writeln('*Cédula/ID:* ${r.clientIdNumber}');
+    if (r.clientPhone.isNotEmpty) {
+      buffer.writeln('*Teléfono:* ${r.clientPhone}');
+    }
+    buffer.writeln('');
+    buffer.writeln('*Monto Pagado:* ${NumberUtils.formatCurrency(r.amountPaid)}');
+    buffer.writeln('  - Interés: ${NumberUtils.formatCurrency(r.interestAmount)}');
+    buffer.writeln('  - Capital: ${NumberUtils.formatCurrency(r.amountPaid - r.interestAmount)}');
+    buffer.writeln('  - Método de pago: ${r.paymentMethod}');
+    buffer.writeln('');
+    buffer.writeln('*Saldo Anterior:* ${NumberUtils.formatCurrency(r.previousBalance)}');
+    buffer.writeln('*Saldo Actual:* ${NumberUtils.formatCurrency(r.currentBalance)}');
+    buffer.writeln('*Capital Restante:* ${NumberUtils.formatCurrency(r.remainingCapital)}');
+    if (r.isFullyPaid) {
+      buffer.writeln('');
+      buffer.writeln('*¡PRÉSTAMO SALDADO!*');
+    } else if (r.nextPaymentDate != null) {
+      buffer.writeln('');
+      buffer.writeln('*Próximo Pago:* ${AppDateUtils.formatDate(r.nextPaymentDate!)}');
+    }
+    buffer.writeln('');
+    buffer.writeln('Gracias por su pago');
+    return buffer.toString();
   }
 
   @override

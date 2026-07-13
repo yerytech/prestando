@@ -136,6 +136,14 @@ class ReceiptModel extends Receipt {
     return ReceiptModel.fromMap(maps.first);
   }
 
+  static Future<List<ReceiptModel>> getAll(Database db) async {
+    final maps = await db.query(
+      DbConstants.tableReceipts,
+      orderBy: 'date_time DESC',
+    );
+    return maps.map((m) => ReceiptModel.fromMap(m)).toList();
+  }
+
   static Future<int> insert(Database db, ReceiptModel receipt) async {
     return db.insert(DbConstants.tableReceipts, receipt.toMap());
   }

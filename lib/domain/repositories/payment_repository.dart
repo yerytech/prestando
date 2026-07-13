@@ -9,6 +9,7 @@ abstract class PaymentRepository {
   Future<Either<Failure, List<Payment>>> getAllPayments();
   Future<Either<Failure, Receipt>> generateReceipt(Payment payment, {String paymentMethod = 'Efectivo'});
   Future<Either<Failure, Receipt>> getReceiptByPaymentId(int paymentId);
+  Future<Either<Failure, List<Receipt>>> getAllReceipts();
   Future<Either<Failure, void>> deletePayment(int id);
   Future<Either<Failure, double>> getTotalPaymentsByLoan(int loanId);
 }

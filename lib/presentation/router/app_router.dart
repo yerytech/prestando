@@ -11,6 +11,7 @@ import 'package:prestando/presentation/screens/dashboard/dashboard_screen.dart';
 import 'package:prestando/presentation/screens/loans/loan_detail_screen.dart';
 import 'package:prestando/presentation/screens/loans/loan_form_screen.dart';
 import 'package:prestando/presentation/screens/payments/payment_form_screen.dart';
+import 'package:prestando/presentation/screens/receipt/receipt_list_screen.dart';
 import 'package:prestando/presentation/screens/receipt/receipt_screen.dart';
 import 'package:prestando/presentation/screens/settings/settings_screen.dart';
 import 'package:prestando/presentation/screens/splash/splash_screen.dart';
@@ -117,6 +118,13 @@ class AppRouter {
           loanId: map['loanId'] as int,
           clientName: map['clientName'] as String,
         ),
+        settings: settings,
+      );
+    }
+
+    if (routeName == '/receipts') {
+      return MaterialPageRoute(
+        builder: (_) => const ReceiptListScreen(),
         settings: settings,
       );
     }

@@ -283,9 +283,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             Navigator.pushNamed(context, '/clients');
             break;
           case 2:
-            Navigator.pushNamed(context, '/calendar');
+            Navigator.pushNamed(context, '/receipts');
             break;
           case 3:
+            Navigator.pushNamed(context, '/calendar');
+            break;
+          case 4:
             Navigator.pushNamed(context, '/settings');
             break;
         }
@@ -298,6 +301,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         BottomNavigationBarItem(
           icon: Icon(Icons.people),
           label: 'Clientes',
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.receipt_long),
+          label: 'Recibos',
         ),
         BottomNavigationBarItem(
           icon: Icon(Icons.calendar_month),

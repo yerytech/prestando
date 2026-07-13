@@ -489,12 +489,16 @@ class ReceiptScreen extends ConsumerWidget {
     }
   }
 
-  void _shareWhatsApp(BuildContext context, Receipt r) {
+  Future<void> _shareWhatsApp(BuildContext context, Receipt r) async {
     final message = _whatsappMessage(r);
-    _shareService.shareText(
-      text: message,
-      subject: 'Recibo de Pago - ${r.clientName}',
-    );
+    final opened = await _shareService.shareWhatsApp(message);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('WhatsApp no esta instalado. Se abrio el menu de compartir.'),
+        ),
+      );
+    }
   }
 
   String _whatsappMessage(Receipt r) {

@@ -8,6 +8,7 @@ import 'package:prestando/domain/usecases/payment/get_payments_by_loan.dart';
 import 'package:prestando/domain/usecases/payment/register_payment.dart';
 import 'package:prestando/domain/usecases/payment/generate_receipt.dart';
 import 'package:prestando/domain/usecases/payment/get_receipt_by_payment_id.dart';
+import 'package:prestando/domain/usecases/payment/get_all_receipts.dart';
 import 'package:prestando/data/repositories/payment_repository_impl.dart';
 import 'package:prestando/data/datasources/local/payment_local_datasource.dart';
 import 'package:prestando/data/datasources/local/loan_local_datasource.dart';
@@ -22,9 +23,11 @@ class PaymentListNotifier extends ChangeNotifier {
   final RegisterPayment _registerPayment;
   final GenerateReceipt _generateReceipt;
   final GetReceiptByPaymentId _getReceiptByPaymentId;
+  final GetAllReceipts _getAllReceipts;
 
   AsyncValue<List<Payment>> paymentsState = const AsyncValue.loading();
   AsyncValue<Receipt?> lastReceipt = const AsyncValue.data(null);
+  AsyncValue<List<Receipt>> allReceiptsState = const AsyncValue.loading();
   bool _disposed = false;
 
   @override
@@ -37,7 +40,8 @@ class PaymentListNotifier extends ChangeNotifier {
       : _getPaymentsByLoan = GetPaymentsByLoan(_paymentRepository),
         _registerPayment = RegisterPayment(_paymentRepository),
         _generateReceipt = GenerateReceipt(_paymentRepository),
-        _getReceiptByPaymentId = GetReceiptByPaymentId(_paymentRepository);
+        _getReceiptByPaymentId = GetReceiptByPaymentId(_paymentRepository),
+        _getAllReceipts = GetAllReceipts(_paymentRepository);
 
   Future<void> loadPayments(int loanId) async {
     paymentsState = const AsyncValue.loading();
@@ -88,6 +92,21 @@ class PaymentListNotifier extends ChangeNotifier {
 
   Future<Either<Failure, Receipt>> loadReceiptByPaymentId(int paymentId) async {
     return _getReceiptByPaymentId.call(paymentId);
+  }
+
+  Future<void> loadAllReceipts() async {
+    allReceiptsState = const AsyncValue.loading();
+    if (!_disposed) notifyListeners();
+    final result = await _getAllReceipts.call();
+    result.fold(
+      (failure) {
+        allReceiptsState = AsyncValue.error(failure, StackTrace.current);
+      },
+      (receipts) {
+        allReceiptsState = AsyncValue.data(receipts);
+      },
+    );
+    if (!_disposed) notifyListeners();
   }
 }
 
