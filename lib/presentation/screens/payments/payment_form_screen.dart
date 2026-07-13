@@ -218,26 +218,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
           ),
           if (_lastReceipt != null) ...[
             const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.pushNamed(
-                  context,
-                  '/receipt/${_lastReceipt!.paymentId}',
-                );
-              },
-              icon: const Icon(Icons.receipt, size: 18),
-              label: const Text('Ver Recibo'),
-            ),
-            const SizedBox(height: 12),
             const Divider(height: 1),
-            const SizedBox(height: 8),
-            Text(
-              'Acciones del Recibo',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -259,32 +240,6 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                     onPressed: () {
                       Navigator.pop(ctx);
                       _sharePdf(context);
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _actionButton(
-                    icon: Icons.chat,
-                    label: 'WhatsApp',
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _shareWhatsApp(context);
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _actionButton(
-                    icon: Icons.share,
-                    label: 'Compartir en...',
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _shareText(context);
                     },
                   ),
                 ),
