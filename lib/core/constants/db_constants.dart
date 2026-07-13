@@ -2,7 +2,7 @@ class DbConstants {
   DbConstants._();
 
   static const String databaseName = 'prestando.db';
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 2;
 
   static const String tableClients = 'clients';
   static const String tableLoans = 'loans';

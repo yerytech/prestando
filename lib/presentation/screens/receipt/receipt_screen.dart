@@ -1,41 +1,64 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:path_provider/path_provider.dart';
 
+import 'package:prestando/core/services/file_share_service.dart';
+import 'package:prestando/core/services/pdf_generation_service.dart';
+import 'package:prestando/core/services/thermal_print_service.dart';
 import 'package:prestando/core/utils/date_utils.dart';
 import 'package:prestando/core/utils/number_utils.dart';
 import 'package:prestando/domain/entities/receipt.dart';
+import 'package:prestando/presentation/providers/payment_providers.dart';
 
 class ReceiptScreen extends ConsumerWidget {
-  final Receipt receipt;
+  final int paymentId;
+  final _pdfService = PdfGenerationService();
+  final _printService = ThermalPrintService();
+  final _shareService = FileShareService();
 
-  const ReceiptScreen({super.key, required this.receipt});
+  ReceiptScreen({super.key, required this.paymentId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final r = receipt;
+    final receiptAsync = ref.watch(receiptByPaymentIdProvider(paymentId));
 
+    return receiptAsync.when(
+      loading: () => Scaffold(
+        appBar: AppBar(title: const Text('Recibo')),
+        body: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (err, _) => Scaffold(
+        appBar: AppBar(title: const Text('Recibo')),
+        body: Center(
+          child: Text('Error al cargar el recibo: $err'),
+        ),
+      ),
+      data: (receipt) {
+        if (receipt == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Recibo')),
+            body: const Center(child: Text('Recibo no encontrado')),
+          );
+        }
+        return _buildScreen(context, theme, receipt);
+      },
+    );
+  }
+
+  Widget _buildScreen(BuildContext context, ThemeData theme, Receipt r) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Recibo'),
         actions: [
           IconButton(
             icon: const Icon(Icons.share),
-            onPressed: () => _generateAndSharePdf(context),
+            onPressed: () => _generateAndSharePdf(context, r),
             tooltip: 'Compartir PDF',
           ),
           IconButton(
             icon: const Icon(Icons.print),
-            onPressed: () => _printReceipt(context),
+            onPressed: () => _printReceipt(context, r),
             tooltip: 'Imprimir',
           ),
         ],
@@ -50,7 +73,7 @@ class ReceiptScreen extends ConsumerWidget {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => _printReceipt(context),
+                    onPressed: () => _printReceipt(context, r),
                     icon: const Icon(Icons.print, size: 18),
                     label: const Text('Imprimir'),
                   ),
@@ -58,7 +81,7 @@ class ReceiptScreen extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton.icon(
-                    onPressed: () => _generateAndSharePdf(context),
+                    onPressed: () => _generateAndSharePdf(context, r),
                     icon: const Icon(Icons.picture_as_pdf, size: 18),
                     label: const Text('Compartir PDF'),
                   ),
@@ -120,6 +143,8 @@ class ReceiptScreen extends ConsumerWidget {
             _buildDivider(theme),
             _buildQrSection(theme, r),
           ],
+          _buildDivider(theme),
+          _buildSignatureSection(theme),
           const SizedBox(height: 16),
         ],
       ),
@@ -160,6 +185,13 @@ class ReceiptScreen extends ConsumerWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
+          const SizedBox(height: 2),
+          Text(
+            'Préstamo #${r.loanId}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
+          ),
           const SizedBox(height: 4),
           Text(
             AppDateUtils.formatDateTime(r.dateTime),
@@ -178,9 +210,15 @@ class ReceiptScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _sectionTitle(theme, 'DATOS DEL CLIENTE'),
+          const SizedBox(height: 8),
           _labelValueRow(theme, 'Cliente:', r.clientName),
           const SizedBox(height: 4),
-          _labelValueRow(theme, 'Cedula/ID:', r.clientIdNumber),
+          _labelValueRow(theme, 'Cédula/ID:', r.clientIdNumber),
+          if (r.clientPhone.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            _labelValueRow(theme, 'Teléfono:', r.clientPhone),
+          ],
         ],
       ),
     );
@@ -205,28 +243,25 @@ class ReceiptScreen extends ConsumerWidget {
               color: theme.colorScheme.primary,
             ),
           ),
+          const SizedBox(height: 4),
+          _labelValueRow(theme, 'Método de pago:', r.paymentMethod),
         ],
       ),
     );
   }
 
   Widget _buildBreakdown(ThemeData theme, Receipt r) {
+    final capitalAmount = r.amountPaid - r.interestAmount;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Desglose',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.primary,
-            ),
-          ),
+          _sectionTitle(theme, 'DETALLE DEL PAGO'),
           const SizedBox(height: 8),
           _labelValueRow(
             theme,
-            'Aplicado a Interes:',
+            'Aplicado a Interés:',
             NumberUtils.formatCurrency(r.interestAmount),
             valueColor: Colors.orange,
           ),
@@ -234,7 +269,7 @@ class ReceiptScreen extends ConsumerWidget {
           _labelValueRow(
             theme,
             'Aplicado a Capital:',
-            NumberUtils.formatCurrency(r.amountPaid - r.interestAmount),
+            NumberUtils.formatCurrency(capitalAmount),
             valueColor: Colors.blue,
           ),
         ],
@@ -248,17 +283,11 @@ class ReceiptScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Balance',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.primary,
-            ),
-          ),
+          _sectionTitle(theme, 'BALANCE'),
           const SizedBox(height: 8),
-          _labelValueRow(theme, 'Balance Anterior:', NumberUtils.formatCurrency(r.previousBalance)),
+          _labelValueRow(theme, 'Saldo Anterior:', NumberUtils.formatCurrency(r.previousBalance)),
           const SizedBox(height: 4),
-          _labelValueRow(theme, 'Balance Actual:', NumberUtils.formatCurrency(r.currentBalance),
+          _labelValueRow(theme, 'Saldo Actual:', NumberUtils.formatCurrency(r.currentBalance),
               valueColor: r.currentBalance > 0 ? Colors.orange : Colors.green),
           const SizedBox(height: 4),
           _labelValueRow(
@@ -313,13 +342,7 @@ class ReceiptScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Proximo Pago',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.primary,
-            ),
-          ),
+          _sectionTitle(theme, 'PRÓXIMO PAGO'),
           const SizedBox(height: 8),
           _labelValueRow(
             theme,
@@ -333,6 +356,23 @@ class ReceiptScreen extends ConsumerWidget {
             'Pendiente:',
             NumberUtils.formatCurrency(r.currentBalance),
             valueColor: Colors.red,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSignatureSection(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Firma del Cliente: ______________________________',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            ),
           ),
         ],
       ),
@@ -365,6 +405,16 @@ class ReceiptScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _sectionTitle(ThemeData theme, String title) {
+    return Text(
+      title,
+      style: theme.textTheme.labelLarge?.copyWith(
+        fontWeight: FontWeight.bold,
+        color: theme.colorScheme.primary,
       ),
     );
   }
@@ -405,13 +455,10 @@ class ReceiptScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _printReceipt(BuildContext context) async {
+  Future<void> _printReceipt(BuildContext context, Receipt r) async {
     try {
-      final pdfBytes = await _generatePdf();
-      await Printing.layoutPdf(
-        onLayout: (_) => pdfBytes,
-        format: PdfPageFormat.roll80,
-      );
+      final pdfBytes = await _pdfService.generateReceiptPdf(r);
+      await _printService.printReceipt(pdfBytes);
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -423,17 +470,13 @@ class ReceiptScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _generateAndSharePdf(BuildContext context) async {
+  Future<void> _generateAndSharePdf(BuildContext context, Receipt r) async {
     try {
-      final pdfBytes = await _generatePdf();
-      final dir = await getTemporaryDirectory();
-      final file = File(
-        '${dir.path}/recibo_${receipt.receiptNumber.replaceAll('/', '_')}.pdf',
-      );
-      await file.writeAsBytes(pdfBytes);
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        text: 'Recibo de Pago - ${receipt.clientName}',
+      final pdfBytes = await _pdfService.generateReceiptPdf(r);
+      await _shareService.sharePdf(
+        pdfBytes: pdfBytes,
+        fileName: 'recibo_${r.receiptNumber.replaceAll('/', '_')}.pdf',
+        text: 'Recibo de Pago - ${r.clientName}',
       );
     } catch (e) {
       if (!context.mounted) return;
@@ -448,8 +491,8 @@ class ReceiptScreen extends ConsumerWidget {
 
   void _shareWhatsApp(BuildContext context, Receipt r) {
     final message = _whatsappMessage(r);
-    Share.share(
-      message,
+    _shareService.shareText(
+      text: message,
       subject: 'Recibo de Pago - ${r.clientName}',
     );
   }
@@ -459,168 +502,32 @@ class ReceiptScreen extends ConsumerWidget {
     buffer.writeln('*${r.businessName}*');
     buffer.writeln('*RECIBO DE PAGO*');
     buffer.writeln('No. ${r.receiptNumber}');
+    buffer.writeln('Préstamo #${r.loanId}');
     buffer.writeln('Fecha: ${AppDateUtils.formatDateTime(r.dateTime)}');
     buffer.writeln('');
     buffer.writeln('*Cliente:* ${r.clientName}');
-    buffer.writeln('*Cedula/ID:* ${r.clientIdNumber}');
+    buffer.writeln('*Cédula/ID:* ${r.clientIdNumber}');
+    if (r.clientPhone.isNotEmpty) {
+      buffer.writeln('*Teléfono:* ${r.clientPhone}');
+    }
     buffer.writeln('');
     buffer.writeln('*Monto Pagado:* ${NumberUtils.formatCurrency(r.amountPaid)}');
-    buffer.writeln('  - Interes: ${NumberUtils.formatCurrency(r.interestAmount)}');
+    buffer.writeln('  - Interés: ${NumberUtils.formatCurrency(r.interestAmount)}');
     buffer.writeln('  - Capital: ${NumberUtils.formatCurrency(r.amountPaid - r.interestAmount)}');
+    buffer.writeln('  - Método de pago: ${r.paymentMethod}');
     buffer.writeln('');
-    buffer.writeln('*Balance Anterior:* ${NumberUtils.formatCurrency(r.previousBalance)}');
-    buffer.writeln('*Balance Actual:* ${NumberUtils.formatCurrency(r.currentBalance)}');
+    buffer.writeln('*Saldo Anterior:* ${NumberUtils.formatCurrency(r.previousBalance)}');
+    buffer.writeln('*Saldo Actual:* ${NumberUtils.formatCurrency(r.currentBalance)}');
     buffer.writeln('*Capital Restante:* ${NumberUtils.formatCurrency(r.remainingCapital)}');
     if (r.isFullyPaid) {
       buffer.writeln('');
-      buffer.writeln('*¡PRESTAMO SALDADO!*');
+      buffer.writeln('*¡PRÉSTAMO SALDADO!*');
     } else if (r.nextPaymentDate != null) {
       buffer.writeln('');
-      buffer.writeln('*Proximo Pago:* ${AppDateUtils.formatDate(r.nextPaymentDate!)}');
+      buffer.writeln('*Próximo Pago:* ${AppDateUtils.formatDate(r.nextPaymentDate!)}');
     }
     buffer.writeln('');
     buffer.writeln('Gracias por su pago');
     return buffer.toString();
-  }
-
-  Future<Uint8List> _generatePdf() async {
-    final pdf = pw.Document();
-    final r = receipt;
-
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.roll80,
-        build: (context) => [
-          pw.Center(
-            child: pw.Column(
-              children: [
-                pw.Text(
-                  r.businessName,
-                  style: pw.TextStyle(
-                    fontSize: 18,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.SizedBox(height: 4),
-                pw.Text(
-                  'RECIBO DE PAGO',
-                  style: pw.TextStyle(
-                    fontSize: 14,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColors.blue,
-                  ),
-                ),
-                pw.SizedBox(height: 8),
-                pw.Text('No. ${r.receiptNumber}'),
-                pw.Text(AppDateUtils.formatDateTime(r.dateTime)),
-                pw.Divider(),
-                pw.SizedBox(height: 8),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('Cliente:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                    pw.Text(r.clientName),
-                  ],
-                ),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('Cedula/ID:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                    pw.Text(r.clientIdNumber),
-                  ],
-                ),
-                pw.Divider(),
-                pw.SizedBox(height: 8),
-                pw.Text(
-                  NumberUtils.formatCurrency(r.amountPaid),
-                  style: pw.TextStyle(
-                    fontSize: 24,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColors.blue,
-                  ),
-                ),
-                pw.SizedBox(height: 8),
-                pw.Divider(),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('Aplicado a Interes:'),
-                    pw.Text(NumberUtils.formatCurrency(r.interestAmount)),
-                  ],
-                ),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('Aplicado a Capital:'),
-                    pw.Text(
-                      NumberUtils.formatCurrency(r.amountPaid - r.interestAmount),
-                    ),
-                  ],
-                ),
-                pw.Divider(),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('Balance Anterior:'),
-                    pw.Text(NumberUtils.formatCurrency(r.previousBalance)),
-                  ],
-                ),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('Balance Actual:'),
-                    pw.Text(NumberUtils.formatCurrency(r.currentBalance)),
-                  ],
-                ),
-                pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Text('Capital Restante:'),
-                    pw.Text(NumberUtils.formatCurrency(r.remainingCapital)),
-                  ],
-                ),
-                if (r.isFullyPaid) ...[
-                  pw.SizedBox(height: 12),
-                  pw.Container(
-                    padding: pw.EdgeInsets.all(8),
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(color: PdfColors.green),
-                      borderRadius: pw.BorderRadius.circular(8),
-                    ),
-                    child: pw.Text(
-                      'PRESTAMO SALDADO',
-                      style: pw.TextStyle(
-                        fontSize: 16,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.green,
-                      ),
-                    ),
-                  ),
-                ] else if (r.nextPaymentDate != null) ...[
-                  pw.SizedBox(height: 8),
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    children: [
-                      pw.Text('Proximo Pago:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                      pw.Text(AppDateUtils.formatDate(r.nextPaymentDate!)),
-                    ],
-                  ),
-                ],
-                pw.SizedBox(height: 16),
-                pw.Text(
-                  'Gracias por su pago',
-                  style: pw.TextStyle(
-                    fontSize: 10,
-                    color: PdfColors.grey,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return pdf.save();
   }
 }

@@ -4,6 +4,8 @@ import 'package:prestando/core/utils/date_utils.dart';
 import 'package:prestando/core/utils/number_utils.dart';
 import 'package:prestando/domain/entities/loan.dart';
 import 'package:prestando/domain/entities/payment.dart';
+import 'package:prestando/presentation/providers/payment_providers.dart';
+import 'package:prestando/presentation/providers/loan_providers.dart';
 
 class LoanDetailScreen extends ConsumerStatefulWidget {
   final Loan loan;
@@ -15,25 +17,39 @@ class LoanDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
-  final List<Payment> _payments = [];
   bool _isLoading = true;
   String? _clientName;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadData());
   }
 
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
 
-    try {
-      await Future.delayed(const Duration(milliseconds: 200));
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-    } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+    await Future.wait([
+      ref.read(paymentListProvider.notifier).loadPayments(widget.loan.id!),
+      _loadClientName(),
+    ]);
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+  }
+
+  Future<void> _loadClientName() async {
+    final notifier = ref.read(loanDetailProvider);
+    await notifier.loadLoanDetail(widget.loan.id!);
+    if (mounted) {
+      final state = notifier.loanDetailState;
+      state.whenOrNull(
+        data: (data) {
+          if (data != null) {
+            setState(() => _clientName = data.client.nombreCompleto);
+          }
+        },
+      );
     }
   }
 
@@ -71,6 +87,11 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
     return type == LoanType.weekly ? 'Semanal' : 'Mensual';
   }
 
+  List<Payment> get _payments {
+    final state = ref.watch(paymentListProvider).paymentsState;
+    return state.valueOrNull ?? [];
+  }
+
   double get _totalPaid =>
       _payments.fold(0.0, (sum, p) => sum + p.amount);
 
@@ -91,6 +112,7 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final loan = widget.loan;
+    final payments = _payments;
 
     return Scaffold(
       appBar: AppBar(
@@ -337,7 +359,7 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              _buildPaymentsList(theme),
+              _buildPaymentsList(theme, payments),
               const SizedBox(height: 16),
               if (loan.notes != null && loan.notes!.isNotEmpty)
                 Card(
@@ -372,12 +394,12 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
     );
   }
 
-  Widget _buildPaymentsList(ThemeData theme) {
+  Widget _buildPaymentsList(ThemeData theme, List<Payment> payments) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_payments.isEmpty) {
+    if (payments.isEmpty) {
       return Card(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -404,8 +426,8 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
     }
 
     return Column(
-      children: List.generate(_payments.length, (index) {
-        final payment = _payments[index];
+      children: List.generate(payments.length, (index) {
+        final payment = payments[index];
         return Card(
           margin: const EdgeInsets.only(bottom: 8),
           child: Padding(
@@ -446,13 +468,12 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
                     ],
                   ),
                 ),
-                if (payment.receiptNumber != null)
+                if (payment.id != null)
                   TextButton.icon(
                     onPressed: () {
                       Navigator.pushNamed(
                         context,
-                        '/receipt/view',
-                        arguments: payment,
+                        '/receipt/${payment.id}',
                       );
                     },
                     icon: const Icon(Icons.receipt, size: 16),

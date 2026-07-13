@@ -53,7 +53,7 @@ class PaymentRepositoryImpl implements PaymentRepository {
   }
 
   @override
-  Future<Either<Failure, Receipt>> generateReceipt(Payment payment) async {
+  Future<Either<Failure, Receipt>> generateReceipt(Payment payment, {String paymentMethod = 'Efectivo'}) async {
     try {
       final loanResult = await loanLocalDataSource.getLoanById(payment.loanId);
       if (loanResult == null) return Left(NotFoundFailure(message: 'Préstamo no encontrado'));
@@ -71,8 +71,10 @@ class PaymentRepositoryImpl implements PaymentRepository {
         loanId: payment.loanId,
         clientId: loanResult.clientId,
         businessName: AppConstants.companyName,
-        clientName: '${client?.nombre ?? ''} ${client?.apellido ?? ''}',
+        clientName: '${client?.nombre ?? ''} ${client?.apellido ?? ''}'.trim(),
         clientIdNumber: client?.cedula ?? '',
+        clientPhone: client?.telefono ?? '',
+        paymentMethod: paymentMethod,
         amountPaid: payment.amount,
         previousBalance: previousBalance,
         currentBalance: newBalance < 0 ? 0 : newBalance,
@@ -127,7 +129,7 @@ class PaymentRepositoryImpl implements PaymentRepository {
     return 'RCP-$timestamp';
   }
 
-  Future<dynamic> _getClientById(int clientId) async {
+  Future<ClientModel?> _getClientById(int clientId) async {
     try {
       final db = await AppDatabase.database;
       final maps = await db.query(

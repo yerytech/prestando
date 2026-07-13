@@ -7,6 +7,8 @@ class Receipt {
   final String businessName;
   final String clientName;
   final String clientIdNumber;
+  final String clientPhone;
+  final String paymentMethod;
   final double amountPaid;
   final double previousBalance;
   final double currentBalance;
@@ -27,6 +29,8 @@ class Receipt {
     required this.businessName,
     required this.clientName,
     required this.clientIdNumber,
+    this.clientPhone = '',
+    this.paymentMethod = 'Efectivo',
     required this.amountPaid,
     required this.previousBalance,
     required this.currentBalance,
@@ -48,6 +52,8 @@ class Receipt {
     String? businessName,
     String? clientName,
     String? clientIdNumber,
+    String? clientPhone,
+    String? paymentMethod,
     double? amountPaid,
     double? previousBalance,
     double? currentBalance,
@@ -68,6 +74,8 @@ class Receipt {
       businessName: businessName ?? this.businessName,
       clientName: clientName ?? this.clientName,
       clientIdNumber: clientIdNumber ?? this.clientIdNumber,
+      clientPhone: clientPhone ?? this.clientPhone,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
       amountPaid: amountPaid ?? this.amountPaid,
       previousBalance: previousBalance ?? this.previousBalance,
       currentBalance: currentBalance ?? this.currentBalance,

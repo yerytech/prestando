@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:prestando/core/services/file_share_service.dart';
+import 'package:prestando/core/services/pdf_generation_service.dart';
+import 'package:prestando/core/services/thermal_print_service.dart';
 import 'package:prestando/core/utils/date_utils.dart';
 import 'package:prestando/core/utils/number_utils.dart';
 import 'package:prestando/core/utils/validators.dart';
@@ -28,9 +32,16 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
   late final TextEditingController _amountController;
   late final TextEditingController _notesController;
 
+  final _pdfService = PdfGenerationService();
+  final _printService = ThermalPrintService();
+  final _shareService = FileShareService();
+
   DateTime _paymentDate = DateTime.now();
   bool _isSaving = false;
   Receipt? _lastReceipt;
+  String _paymentMethod = 'Efectivo';
+
+  static const _paymentMethods = ['Efectivo', 'Transferencia', 'Otro'];
 
   @override
   void initState() {
@@ -149,7 +160,10 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
         setState(() => _isSaving = false);
       },
       (savedPayment) async {
-        final receiptResult = await notifier.generateReceipt(savedPayment);
+        final receiptResult = await notifier.generateReceipt(
+          savedPayment,
+          paymentMethod: _paymentMethod,
+        );
         receiptResult.fold(
           (_) {},
           (receipt) => setState(() => _lastReceipt = receipt),
@@ -171,7 +185,8 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
         title: const Text('Pago Registrado'),
         content: Text(
           'Monto: ${NumberUtils.formatCurrency(_amount)}\n'
-          'Cliente: ${widget.clientName}',
+          'Cliente: ${widget.clientName}\n'
+          'Método de pago: $_paymentMethod',
         ),
         actions: [
           TextButton(
@@ -181,22 +196,83 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
             },
             child: const Text('Cerrar'),
           ),
-          if (_lastReceipt != null)
+          if (_lastReceipt != null) ...[
             FilledButton.icon(
               onPressed: () {
                 Navigator.pop(ctx);
                 Navigator.pushNamed(
                   context,
                   '/receipt/${_lastReceipt!.paymentId}',
-                  arguments: _lastReceipt,
                 );
               },
               icon: const Icon(Icons.receipt, size: 18),
               label: const Text('Ver Recibo'),
             ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _printReceipt(context);
+                  },
+                  icon: const Icon(Icons.print, size: 18),
+                  label: const Text('Imprimir'),
+                ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _sharePdf(context);
+                  },
+                  icon: const Icon(Icons.share, size: 18),
+                  label: const Text('Compartir'),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  Future<void> _printReceipt(BuildContext context) async {
+    final r = _lastReceipt;
+    if (r == null) return;
+    try {
+      final pdfBytes = await _pdfService.generateReceiptPdf(r);
+      await _printService.printReceipt(pdfBytes);
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al imprimir: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _sharePdf(BuildContext context) async {
+    final r = _lastReceipt;
+    if (r == null) return;
+    try {
+      final pdfBytes = await _pdfService.generateReceiptPdf(r);
+      await _shareService.sharePdf(
+        pdfBytes: pdfBytes,
+        fileName: 'recibo_${r.receiptNumber.replaceAll('/', '_')}.pdf',
+        text: 'Recibo de Pago - ${r.clientName}',
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al compartir: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   @override
@@ -230,6 +306,21 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                     ),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     validator: Validators.validateAmount,
+                  ),
+                  const SizedBox(height: 16),
+                  // ignore: deprecated_member_use
+                  DropdownButtonFormField<String>(
+                    value: _paymentMethod,
+                    decoration: const InputDecoration(
+                      labelText: 'Método de Pago',
+                      prefixIcon: Icon(Icons.payment),
+                    ),
+                    items: _paymentMethods.map((m) {
+                      return DropdownMenuItem(value: m, child: Text(m));
+                    }).toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _paymentMethod = v);
+                    },
                   ),
                   const SizedBox(height: 16),
                   InkWell(

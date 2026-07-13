@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:prestando/domain/entities/client.dart';
 import 'package:prestando/domain/entities/loan.dart';
-import 'package:prestando/domain/entities/receipt.dart';
 import 'package:prestando/presentation/screens/backup/backup_screen.dart';
 import 'package:prestando/presentation/screens/calendar/calendar_screen.dart';
 import 'package:prestando/presentation/screens/clients/client_detail_screen.dart';
@@ -123,9 +122,9 @@ class AppRouter {
     }
 
     if (routeName.startsWith('/receipt/')) {
-      final receipt = settings.arguments as Receipt;
+      final paymentId = int.tryParse(routeName.split('/').last) ?? 0;
       return MaterialPageRoute(
-        builder: (_) => ReceiptScreen(receipt: receipt),
+        builder: (_) => ReceiptScreen(paymentId: paymentId),
         settings: settings,
       );
     }

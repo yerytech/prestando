@@ -111,6 +111,13 @@ class LoanDetailNotifier extends ChangeNotifier {
 
   AsyncValue<({Loan loan, Client client})?> loanDetailState =
       const AsyncValue.data(null);
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   LoanDetailNotifier()
       : _getClient = GetClient(
@@ -122,7 +129,7 @@ class LoanDetailNotifier extends ChangeNotifier {
 
   Future<void> loadLoanDetail(int loanId) async {
     loanDetailState = const AsyncValue.loading();
-    notifyListeners();
+    if (!_disposed) notifyListeners();
 
     final loansResult = await _getAllLoans.call();
     await loansResult.fold(
@@ -136,7 +143,7 @@ class LoanDetailNotifier extends ChangeNotifier {
             NotFoundFailure(message: 'Préstamo no encontrado'),
             StackTrace.current,
           );
-          notifyListeners();
+          if (!_disposed) notifyListeners();
           return;
         }
 
@@ -151,7 +158,7 @@ class LoanDetailNotifier extends ChangeNotifier {
         );
       },
     );
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 }
 

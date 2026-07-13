@@ -9,7 +9,7 @@ class GenerateReceipt {
 
   GenerateReceipt(this.repository);
 
-  Future<Either<Failure, Receipt>> call(Payment payment) {
-    return repository.generateReceipt(payment);
+  Future<Either<Failure, Receipt>> call(Payment payment, {String paymentMethod = 'Efectivo'}) {
+    return repository.generateReceipt(payment, paymentMethod: paymentMethod);
   }
 }

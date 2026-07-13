@@ -91,6 +91,8 @@ class AppDatabase {
         business_name TEXT NOT NULL,
         client_name TEXT NOT NULL,
         client_id_number TEXT NOT NULL,
+        client_phone TEXT NOT NULL DEFAULT '',
+        payment_method TEXT NOT NULL DEFAULT 'Efectivo',
         amount_paid REAL NOT NULL,
         previous_balance REAL NOT NULL,
         current_balance REAL NOT NULL,
@@ -194,7 +196,16 @@ class AppDatabase {
   }
 
   static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // Future migrations
+    if (oldVersion < 2) {
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tableReceipts}
+        ADD COLUMN client_phone TEXT NOT NULL DEFAULT ''
+      ''');
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tableReceipts}
+        ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'Efectivo'
+      ''');
+    }
   }
 
   static Future<void> close() async {
