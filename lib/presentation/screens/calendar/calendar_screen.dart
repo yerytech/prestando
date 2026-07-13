@@ -22,7 +22,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   @override
   void initState() {
     super.initState();
-    _loadMonth(DateTime.now());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadMonth(DateTime.now());
+    });
   }
 
   void _loadMonth(DateTime month) {

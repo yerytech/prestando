@@ -119,11 +119,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ],
       ),
       body: _buildBody(theme),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.pushNamed(context, '/loan/new'),
-        icon: const Icon(Icons.add),
-        label: const Text('Nuevo Prestamo'),
-      ),
       bottomNavigationBar: _buildBottomNav(),
     );
   }
@@ -175,7 +170,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return RefreshIndicator(
       onRefresh: _loadData,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
         children: [
           Row(
             children: [
@@ -368,7 +363,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       onTap: (index) {
         switch (index) {
           case 1:
-            Navigator.pushReplacementNamed(context, '/clients');
+            Navigator.pushNamed(context, '/clients');
             break;
           case 2:
             Navigator.pushNamed(context, '/calendar');
