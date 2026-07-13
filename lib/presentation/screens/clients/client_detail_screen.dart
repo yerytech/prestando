@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prestando/core/utils/date_utils.dart';
-
 import 'package:prestando/core/utils/number_utils.dart';
 import 'package:prestando/domain/entities/client.dart';
 import 'package:prestando/domain/entities/loan.dart';
+import 'package:prestando/presentation/providers/loan_providers.dart';
 
 class ClientDetailScreen extends ConsumerStatefulWidget {
   final Client client;
@@ -16,34 +16,15 @@ class ClientDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
-  final List<Loan> _loans = [];
-  bool _isLoading = true;
-
   @override
   void initState() {
     super.initState();
-    _loadData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(loanListProvider.notifier).loadLoansByClient(widget.client.id!);
+    });
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-
-    try {
-      await Future.delayed(const Duration(milliseconds: 200));
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-    } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  double get _totalPrestado =>
-      _loans.fold(0.0, (sum, l) => sum + l.capital);
-
-  int get _activos =>
-      _loans.where((l) => l.status == LoanStatus.active).length;
-
-  Color _statusColor(LoanStatus status) {
+  Color _statusColorValue(LoanStatus status) {
     switch (status) {
       case LoanStatus.active:
         return Colors.green;
@@ -112,6 +93,15 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final client = widget.client;
+    final loansAsync = ref.watch(loanListProvider).loansState;
+    final loans = loansAsync.valueOrNull ?? [];
+    final isLoading = loansAsync.isLoading;
+
+    final totalPrestado = loans.fold(0.0, (sum, l) => sum + l.capital);
+    final activos = loans.where((l) => l.status == LoanStatus.active).length;
+    final totalInteresGenerado = loans.fold(0.0, (sum, l) => sum + l.calculatedInterest);
+    final totalInteresPagado = loans.fold(0.0, (sum, l) => sum + l.interestPaid);
+    final totalPendiente = loans.fold(0.0, (sum, l) => sum + l.balance);
 
     return Scaffold(
       appBar: AppBar(
@@ -125,7 +115,9 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                 '/client/edit',
                 arguments: client,
               );
-              if (result == true && mounted) _loadData();
+              if (result == true && mounted) {
+                ref.read(loanListProvider.notifier).loadLoansByClient(client.id!);
+              }
             },
           ),
           IconButton(
@@ -135,7 +127,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: _loadData,
+        onRefresh: () => ref.read(loanListProvider.notifier).loadLoansByClient(client.id!),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
@@ -211,19 +203,42 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
               const SizedBox(height: 16),
               _sectionCard(
                 theme,
-                title: 'Estadisticas',
+                title: 'Resumen Financiero',
                 icon: Icons.analytics,
                 children: [
                   _infoRow(
                     Icons.trending_up,
                     'Total Prestado',
-                    NumberUtils.formatCurrency(_totalPrestado),
+                    NumberUtils.formatCurrency(totalPrestado),
+                    valueColor: theme.colorScheme.primary,
                   ),
                   const Divider(),
                   _infoRow(
                     Icons.receipt_long,
                     'Prestamos Activos',
-                    '$_activos',
+                    '$activos',
+                    valueColor: Colors.orange,
+                  ),
+                  const Divider(),
+                  _infoRow(
+                    Icons.percent,
+                    'Interes Generado',
+                    NumberUtils.formatCurrency(totalInteresGenerado),
+                    valueColor: Colors.amber,
+                  ),
+                  const Divider(),
+                  _infoRow(
+                    Icons.money_off,
+                    'Interes Pagado',
+                    NumberUtils.formatCurrency(totalInteresPagado),
+                    valueColor: Colors.green,
+                  ),
+                  const Divider(),
+                  _infoRow(
+                    Icons.account_balance_wallet,
+                    'Saldo Pendiente',
+                    NumberUtils.formatCurrency(totalPendiente),
+                    valueColor: totalPendiente > 0 ? Colors.red : Colors.green,
                   ),
                 ],
               ),
@@ -244,7 +259,9 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                         '/loan/new',
                         arguments: client,
                       );
-                      if (result == true && mounted) _loadData();
+                      if (result == true && mounted) {
+                        ref.read(loanListProvider.notifier).loadLoansByClient(client.id!);
+                      }
                     },
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('Nuevo Prestamo'),
@@ -252,9 +269,9 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-              if (_isLoading)
+              if (isLoading)
                 const Center(child: CircularProgressIndicator())
-              else if (_loans.isEmpty)
+              else if (loans.isEmpty)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(32),
@@ -279,21 +296,32 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                   ),
                 )
               else
-                ...List.generate(_loans.length, (index) {
-                  final loan = _loans[index];
+                ...List.generate(loans.length, (index) {
+                  final loan = loans[index];
                   return Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
                       leading: Icon(
                         _loanTypeIcon(loan.type),
-                        color: _statusColor(loan.status),
+                        color: _statusColorValue(loan.status),
                       ),
                       title: Text(
                         '${NumberUtils.formatCurrency(loan.capital)} - ${_loanTypeLabel(loan.type)}',
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      subtitle: Text(
-                        '${AppDateUtils.formatDate(loan.loanDate)} - Balance: ${NumberUtils.formatCurrency(loan.balance)}',
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${AppDateUtils.formatDate(loan.loanDate)} - Balance: ${NumberUtils.formatCurrency(loan.balance)}',
+                          ),
+                          Text(
+                            'Interes: ${NumberUtils.formatCurrency(loan.pendingInterest)} pendiente',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: Colors.orange,
+                            ),
+                          ),
+                        ],
                       ),
                       trailing: Container(
                         padding: const EdgeInsets.symmetric(
@@ -301,13 +329,13 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: _statusColor(loan.status).withValues(alpha: 0.15),
+                          color: _statusColorValue(loan.status).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           _statusLabel(loan.status),
                           style: TextStyle(
-                            color: _statusColor(loan.status),
+                            color: _statusColorValue(loan.status),
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -361,7 +389,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
     );
   }
 
-  Widget _infoRow(IconData icon, String label, String value) {
+  Widget _infoRow(IconData icon, String label, String value, {Color? valueColor}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -371,7 +399,10 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
           Expanded(
             child: Text(
               '$label: $value',
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: valueColor,
+                    fontWeight: valueColor != null ? FontWeight.w600 : null,
+                  ),
             ),
           ),
         ],
