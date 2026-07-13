@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -7,6 +9,7 @@ import 'package:prestando/data/repositories/business_repository_impl.dart';
 import 'package:prestando/domain/repositories/business_repository.dart';
 import 'package:prestando/presentation/providers/auth_providers.dart';
 import 'package:prestando/presentation/providers/backup_providers.dart';
+import 'package:prestando/presentation/providers/business_settings_provider.dart';
 import 'package:prestando/presentation/providers/theme_providers.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -114,12 +117,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final picker = ImagePicker();
     final image = await picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
-      final result = await _businessRepository.saveLogoPath(image.path);
+      final result = await _businessRepository.saveLogoPermanently(image.path);
       result.fold(
         (_) {},
-        (_) => setState(() => _logoPath = image.path),
+        (path) {
+          setState(() => _logoPath = path);
+          ref.invalidate(businessSettingsProvider);
+        },
       );
     }
+  }
+
+  Future<void> _deleteLogo() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eliminar logo'),
+        content: const Text('¿Estas seguro de eliminar el logo del negocio?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    final result = await _businessRepository.deleteLogo();
+    result.fold(
+      (_) {},
+      (_) {
+        setState(() => _logoPath = null);
+        ref.invalidate(businessSettingsProvider);
+      },
+    );
   }
 
   @override
@@ -196,29 +231,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             Center(
-              child: GestureDetector(
-                onTap: _pickLogo,
-                child: Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant,
+              child: Column(
+                children: [
+                  GestureDetector(
+                    onTap: _pickLogo,
+                    child: Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                      ),
+                      child: _logoPath != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Image.file(
+                                File(_logoPath!),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => _logoPlaceholder(theme),
+                              ),
+                            )
+                          : _logoPlaceholder(theme),
                     ),
                   ),
-                  child: _logoPath != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.network(
-                            _logoPath!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _logoPlaceholder(theme),
-                          ),
-                        )
-                      : _logoPlaceholder(theme),
-                ),
+                  const SizedBox(height: 4),
+                  if (_logoPath != null)
+                    TextButton.icon(
+                      onPressed: _deleteLogo,
+                      icon: const Icon(Icons.delete_outline, size: 16),
+                      label: const Text('Eliminar logo'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.colorScheme.error,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                ],
               ),
             ),
             const SizedBox(height: 16),

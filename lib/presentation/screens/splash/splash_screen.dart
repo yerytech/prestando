@@ -57,10 +57,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.account_balance_rounded,
-              size: 96,
-              color: theme.colorScheme.primary,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Image.asset(
+                'assets/images/prestando.png',
+                width: 120,
+                height: 120,
+                fit: BoxFit.contain,
+              ),
             ),
             const SizedBox(height: 24),
             FadeTransition(

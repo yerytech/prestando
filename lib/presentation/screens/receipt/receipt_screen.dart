@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -8,6 +10,8 @@ import 'package:prestando/core/services/thermal_print_service.dart';
 import 'package:prestando/core/utils/date_utils.dart';
 import 'package:prestando/core/utils/number_utils.dart';
 import 'package:prestando/domain/entities/receipt.dart';
+import 'package:prestando/domain/repositories/business_repository.dart';
+import 'package:prestando/presentation/providers/business_settings_provider.dart';
 import 'package:prestando/presentation/providers/payment_providers.dart';
 
 class ReceiptScreen extends ConsumerStatefulWidget {
@@ -104,6 +108,8 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   }
 
   Widget _buildScreen(BuildContext context, ThemeData theme, Receipt r) {
+    final businessAsync = ref.watch(businessSettingsProvider);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Recibo'),
@@ -124,7 +130,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            _buildReceiptCard(theme, r),
+            _buildReceiptCard(theme, r, businessAsync),
             const SizedBox(height: 24),
             Row(
               children: [
@@ -152,7 +158,8 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     );
   }
 
-  Widget _buildReceiptCard(ThemeData theme, Receipt r) {
+  Widget _buildReceiptCard(ThemeData theme, Receipt r, AsyncValue<BusinessSettings> businessAsync) {
+    final business = businessAsync.valueOrNull;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -172,7 +179,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
       ),
       child: Column(
         children: [
-          _buildHeader(theme, r),
+          _buildHeader(theme, r, business),
           _buildDivider(theme),
           _buildClientInfo(theme, r),
           _buildDivider(theme),
@@ -200,16 +207,29 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     );
   }
 
-  Widget _buildHeader(ThemeData theme, Receipt r) {
+  Widget _buildHeader(ThemeData theme, Receipt r, BusinessSettings? business) {
+    final logoPath = business?.logoPath;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
       child: Column(
         children: [
-          Icon(
-            Icons.account_balance_rounded,
-            size: 40,
-            color: theme.colorScheme.primary,
-          ),
+          if (logoPath != null && File(logoPath).existsSync())
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.file(
+                File(logoPath),
+                width: 60,
+                height: 60,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            )
+          else
+            Icon(
+              Icons.account_balance_rounded,
+              size: 40,
+              color: theme.colorScheme.primary,
+            ),
           const SizedBox(height: 8),
           Text(
             r.businessName,
@@ -218,6 +238,29 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
             ),
             textAlign: TextAlign.center,
           ),
+          if (business?.address != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              business!.address!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+          if (business?.phone != null || business?.rnc != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              [
+                if (business!.phone != null) business.phone,
+                if (business.rnc != null) 'RNC: ${business.rnc}',
+              ].join(' | '),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
           const SizedBox(height: 4),
           Text(
             'RECIBO DE PAGO',
@@ -506,7 +549,15 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
 
   Future<void> _printReceipt(BuildContext context, Receipt r) async {
     try {
-      final pdfBytes = await _pdfService.generateReceiptPdf(r);
+      final business = ref.read(businessSettingsProvider).valueOrNull;
+      final pdfBytes = await _pdfService.generateReceiptPdf(
+        r,
+        logoPath: business?.logoPath,
+        address: business?.address,
+        phone: business?.phone,
+        email: business?.email,
+        rnc: business?.rnc,
+      );
       await _printService.printReceipt(pdfBytes);
     } catch (e) {
       if (!context.mounted) return;
@@ -521,7 +572,15 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
 
   Future<void> _generateAndSharePdf(BuildContext context, Receipt r) async {
     try {
-      final pdfBytes = await _pdfService.generateReceiptPdf(r);
+      final business = ref.read(businessSettingsProvider).valueOrNull;
+      final pdfBytes = await _pdfService.generateReceiptPdf(
+        r,
+        logoPath: business?.logoPath,
+        address: business?.address,
+        phone: business?.phone,
+        email: business?.email,
+        rnc: business?.rnc,
+      );
       await _shareService.sharePdf(
         pdfBytes: pdfBytes,
         fileName: 'recibo_${r.receiptNumber.replaceAll('/', '_')}.pdf',

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
@@ -8,7 +9,14 @@ import '../utils/date_utils.dart';
 import '../utils/number_utils.dart';
 
 class PdfGenerationService {
-  Future<Uint8List> generateReceiptPdf(Receipt receipt) async {
+  Future<Uint8List> generateReceiptPdf(
+    Receipt receipt, {
+    String? logoPath,
+    String? address,
+    String? phone,
+    String? email,
+    String? rnc,
+  }) async {
     final pdf = pw.Document();
     final r = receipt;
 
@@ -19,7 +27,7 @@ class PdfGenerationService {
         build: (context) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.stretch,
           children: [
-            _buildHeader(r),
+            _buildHeader(r, logoPath: logoPath, address: address, phone: phone, rnc: rnc),
             _buildDivider(),
             _buildClientInfo(r),
             _buildDivider(),
@@ -47,10 +55,14 @@ class PdfGenerationService {
     return pdf.save();
   }
 
-  pw.Widget _buildHeader(Receipt r) {
+  pw.Widget _buildHeader(Receipt r, {String? logoPath, String? address, String? phone, String? rnc}) {
     return pw.Column(
       children: [
         pw.SizedBox(height: 4),
+        if (logoPath != null) ...[
+          _buildLogo(logoPath),
+          pw.SizedBox(height: 4),
+        ],
         pw.Text(
           r.businessName,
           style: const pw.TextStyle(
@@ -59,6 +71,30 @@ class PdfGenerationService {
           ),
           textAlign: pw.TextAlign.center,
         ),
+        if (address != null && address.isNotEmpty) ...[
+          pw.SizedBox(height: 1),
+          pw.Text(
+            address,
+            style: pw.TextStyle(fontSize: 7, color: PdfColors.grey600),
+            textAlign: pw.TextAlign.center,
+          ),
+        ],
+        if (phone != null && phone.isNotEmpty) ...[
+          pw.SizedBox(height: 1),
+          pw.Text(
+            phone,
+            style: pw.TextStyle(fontSize: 7, color: PdfColors.grey600),
+            textAlign: pw.TextAlign.center,
+          ),
+        ],
+        if (rnc != null && rnc.isNotEmpty) ...[
+          pw.SizedBox(height: 1),
+          pw.Text(
+            'RNC: $rnc',
+            style: pw.TextStyle(fontSize: 7, color: PdfColors.grey600),
+            textAlign: pw.TextAlign.center,
+          ),
+        ],
         pw.SizedBox(height: 2),
         pw.Text(
           'RECIBO DE PAGO',
@@ -96,6 +132,25 @@ class PdfGenerationService {
         ),
       ],
     );
+  }
+
+  pw.Widget _buildLogo(String logoPath) {
+    try {
+      final file = File(logoPath);
+      if (!file.existsSync()) return pw.SizedBox.shrink();
+
+      final bytes = file.readAsBytesSync();
+      return pw.Center(
+        child: pw.Image(
+          pw.MemoryImage(bytes),
+          width: 60,
+          height: 60,
+          fit: pw.BoxFit.contain,
+        ),
+      );
+    } catch (_) {
+      return pw.SizedBox.shrink();
+    }
   }
 
   pw.Widget _buildDivider() {

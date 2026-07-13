@@ -1,4 +1,9 @@
+import 'dart:io';
+
 import 'package:dartz/dartz.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
 import '../../core/errors/failures.dart';
 import '../../domain/repositories/business_repository.dart';
 import '../database/app_database.dart';
@@ -75,6 +80,63 @@ class BusinessRepositoryImpl implements BusinessRepository {
         whereArgs: [1],
       );
       return const Right(null);
+    } catch (e) {
+      return Left(DatabaseFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, String>> saveLogoPermanently(String sourcePath) async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final ext = p.extension(sourcePath);
+      final targetPath = p.join(dir.path, 'business_logo$ext');
+
+      final targetFile = File(targetPath);
+      if (await targetFile.exists()) {
+        await targetFile.delete();
+      }
+
+      final sourceFile = File(sourcePath);
+      await sourceFile.copy(targetPath);
+
+      final db = await AppDatabase.database;
+      await db.update(
+        DbConstants.tableBusinessSettings,
+        {'logo_path': targetPath},
+        where: 'id = ?',
+        whereArgs: [1],
+      );
+
+      return Right(targetPath);
+    } catch (e) {
+      return Left(DatabaseFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> deleteLogo() async {
+    try {
+      final result = await getSettings();
+      return result.fold(
+        (failure) => Left(failure),
+        (settings) async {
+          if (settings.logoPath != null) {
+            final file = File(settings.logoPath!);
+            if (await file.exists()) {
+              await file.delete();
+            }
+          }
+          final db = await AppDatabase.database;
+          await db.update(
+            DbConstants.tableBusinessSettings,
+            {'logo_path': null},
+            where: 'id = ?',
+            whereArgs: [1],
+          );
+          return const Right(null);
+        },
+      );
     } catch (e) {
       return Left(DatabaseFailure(message: e.toString()));
     }

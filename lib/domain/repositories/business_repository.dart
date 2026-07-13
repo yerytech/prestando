@@ -69,4 +69,6 @@ abstract class BusinessRepository {
   Future<Either<Failure, BusinessSettings>> getSettings();
   Future<Either<Failure, void>> updateSettings(BusinessSettings settings);
   Future<Either<Failure, void>> saveLogoPath(String path);
+  Future<Either<Failure, String>> saveLogoPermanently(String sourcePath);
+  Future<Either<Failure, void>> deleteLogo();
 }
