@@ -538,10 +538,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _aboutRow(theme, 'Aplicacion', AppConstants.appName),
             _aboutRow(theme, 'Version', AppConstants.appVersion),
             const Divider(height: 16),
-            Text(
-              'Desarrollado para el control profesional de prestamos.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            _aboutRow(theme, 'Desarrollado por', 'YerTech'),
+            const SizedBox(height: 4),
+            InkWell(
+              onTap: () {},
+              child: Row(
+                children: [
+                  Icon(Icons.camera_alt, size: 14, color: theme.colorScheme.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    '@yertech',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
