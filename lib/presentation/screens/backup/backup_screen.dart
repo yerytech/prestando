@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prestando/core/utils/date_utils.dart' as app_date_utils;
 import 'package:prestando/domain/entities/backup.dart';
 import 'package:prestando/presentation/providers/backup_providers.dart';
+import 'package:prestando/data/services/cloud_backup_service.dart';
 import 'package:prestando/presentation/widgets/common/confirm_dialog.dart';
 import 'package:prestando/presentation/widgets/common/empty_state.dart';
 import 'package:prestando/presentation/widgets/common/section_header.dart';
@@ -23,6 +24,7 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(backupProvider).loadHistory();
+      ref.read(cloudBackupServiceProvider.notifier).refreshStatus();
     });
   }
 
@@ -30,6 +32,7 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final notifier = ref.watch(backupProvider);
+    final cloudState = ref.watch(cloudBackupServiceProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -40,15 +43,86 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _buildCloudStatusCard(theme, cloudState),
+            const SizedBox(height: 20),
             _buildStatusCard(theme, notifier),
             const SizedBox(height: 20),
-            _buildActionButtons(theme, notifier),
+            _buildActionButtons(theme, notifier, cloudState),
             const SizedBox(height: 20),
             _buildAutoBackupSection(theme),
             const SizedBox(height: 20),
             SectionHeader(title: 'Historial de Respaldos'),
             const SizedBox(height: 8),
             _buildBackupHistory(theme, notifier),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCloudStatusCard(ThemeData theme, CloudBackupState cloudState) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.cloud, size: 24, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(
+                  'Google Drive',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (cloudState.isSignedIn) ...[
+              _statusRow(theme, 'Cuenta', cloudState.email ?? 'Desconocido'),
+              if (cloudState.displayName != null)
+                _statusRow(theme, 'Nombre', cloudState.displayName!),
+              if (cloudState.hasBackup && cloudState.lastBackupDate != null)
+                _statusRow(theme, 'Ultimo backup',
+                    app_date_utils.AppDateUtils.formatDateTime(cloudState.lastBackupDate!)),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => _signOut(),
+                  child: const Text('Cerrar sesion'),
+                ),
+              ),
+            ] else ...[
+              Row(
+                children: [
+                  Icon(Icons.info_outline,
+                      size: 18,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Inicia sesion con Google para respaldar en la nube.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (cloudState.error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                cloudState.error!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: Colors.red,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -67,10 +141,10 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
           children: [
             Row(
               children: [
-                Icon(Icons.cloud_upload, size: 24, color: theme.colorScheme.primary),
+                Icon(Icons.backup, size: 24, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Estado del Respaldo',
+                  'Estado del Respaldo Local',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: theme.colorScheme.primary,
@@ -91,43 +165,29 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
                 ),
             ] else ...[
               if (current != null) ...[
-                _statusRow(theme, 'Ultimo respaldo', app_date_utils.AppDateUtils.formatDateTime(current.createdAt)),
+                _statusRow(theme, 'Ultimo respaldo',
+                    app_date_utils.AppDateUtils.formatDateTime(current.createdAt)),
                 _statusRow(theme, 'Tamanio', current.formattedSize),
                 _statusRow(theme, 'Sincronizacion', _syncLabel(current.syncStatus),
                     valueColor: _syncColor(current.syncStatus)),
-                _statusRow(
-                  theme,
-                  'Hash de integridad',
-                  current.integrityHash != null
-                      ? current.integrityHash!.length > 20
-                          ? '${current.integrityHash!.substring(0, 20)}...'
-                          : current.integrityHash!
-                      : 'No disponible',
-                ),
-                if (current.status == BackupStatus.success)
-                  Container(
-                    margin: const EdgeInsets.only(top: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      'Integridad verificada',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: Colors.green,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                if (current.integrityHash != null)
+                  _statusRow(
+                    theme,
+                    'Hash',
+                    current.integrityHash!.length > 20
+                        ? '${current.integrityHash!.substring(0, 20)}...'
+                        : current.integrityHash!,
                   ),
               ] else ...[
                 Row(
                   children: [
-                    Icon(Icons.info_outline, size: 18, color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
+                    Icon(Icons.info_outline,
+                        size: 18,
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'No hay respaldos registrados. Crea tu primer respaldo para mantener tus datos seguros.',
+                        'No hay respaldos locales. Crea tu primer respaldo.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                         ),
@@ -153,27 +213,33 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
     );
   }
 
-  Widget _buildActionButtons(ThemeData theme, BackupNotifier notifier) {
+  Widget _buildActionButtons(
+      ThemeData theme, BackupNotifier notifier, CloudBackupState cloudState) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         FilledButton.icon(
-          onPressed: notifier.isBackingUp ? null : () => _createBackup(notifier),
+          onPressed: notifier.isBackingUp
+              ? null
+              : () => _createBackup(notifier),
           icon: notifier.isBackingUp
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white),
                 )
               : const Icon(Icons.backup),
-          label: const Text('Crear Respaldo'),
+          label: const Text('Crear Respaldo Local'),
           style: FilledButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 14),
           ),
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: notifier.isBackingUp ? null : () => _uploadToDrive(notifier),
+          onPressed: (notifier.isBackingUp || cloudState.isLoading)
+              ? null
+              : () => _uploadToCloud(notifier),
           icon: const Icon(Icons.cloud_upload),
           label: const Text('Subir a Google Drive'),
           style: OutlinedButton.styleFrom(
@@ -182,7 +248,9 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: notifier.isBackingUp ? null : () => _restoreFromDrive(notifier),
+          onPressed: (notifier.isBackingUp || cloudState.isLoading)
+              ? null
+              : () => _downloadFromCloud(notifier),
           icon: const Icon(Icons.cloud_download),
           label: const Text('Restaurar desde Drive'),
           style: OutlinedButton.styleFrom(
@@ -332,7 +400,8 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
           child: SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+            child: CircularProgressIndicator(
+                strokeWidth: 2, color: Colors.white),
           ),
         );
     }
@@ -371,7 +440,8 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
     }
   }
 
-  Widget _statusRow(ThemeData theme, String label, String value, {Color? valueColor}) {
+  Widget _statusRow(ThemeData theme, String label, String value,
+      {Color? valueColor}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -419,111 +489,45 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
     );
   }
 
-  Future<void> _uploadToDrive(BackupNotifier notifier) async {
-    final current = notifier.currentBackup.valueOrNull;
-    if (current == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Primero crea un respaldo'),
-          backgroundColor: Colors.orange,
-        ),
-      );
-      return;
-    }
+  Future<void> _uploadToCloud(BackupNotifier notifier) async {
+    final success = await notifier.uploadToCloud();
+    if (!mounted) return;
 
-    final result = await notifier.uploadToDrive();
-    result.fold(
-      (failure) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${failure.message}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      },
-      (_) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Respaldo subido a Drive'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      },
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(success
+            ? 'Respaldo subido a Drive'
+            : 'Error al subir respaldo'),
+        backgroundColor: success ? Colors.green : Colors.red,
+      ),
     );
+
+    if (success) {
+      ref.read(cloudBackupServiceProvider.notifier).refreshStatus();
+    }
   }
 
-  Future<void> _restoreFromDrive(BackupNotifier notifier) async {
+  Future<void> _downloadFromCloud(BackupNotifier notifier) async {
     final confirmed = await ConfirmDialog.show(
       context,
       title: 'Restaurar desde Drive',
-      message: 'Esta accion reemplazara todos los datos actuales. Desea continuar?',
+      message:
+          'Esta accion reemplazara todos los datos actuales. Desea continuar?',
       confirmText: 'Restaurar',
       confirmColor: Colors.red,
     );
     if (!confirmed) return;
 
-    final driveResult = await notifier.listDriveBackups();
-    driveResult.fold(
-      (failure) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al listar respaldos: ${failure.message}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      },
-      (backups) async {
-        if (backups.isEmpty) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('No hay respaldos en Drive'),
-              backgroundColor: Colors.orange,
-            ),
-          );
-          return;
-        }
+    final success = await notifier.downloadFromCloud();
+    if (!mounted) return;
 
-        if (!mounted) return;
-        final selected = await showDialog<Backup>(
-          context: context,
-          builder: (ctx) => SimpleDialog(
-            title: const Text('Selecciona un respaldo'),
-            children: backups.map((b) => SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, b),
-              child: ListTile(
-                title: Text(b.fileName),
-                subtitle: Text('${app_date_utils.AppDateUtils.formatDateTime(b.createdAt)} - ${b.formattedSize}'),
-                leading: const Icon(Icons.backup),
-                contentPadding: EdgeInsets.zero,
-              ),
-            )).toList(),
-          ),
-        );
-
-        if (selected != null) {
-          if (!mounted) return;
-          final downloadResult = await notifier.downloadFromDrive(selected.id);
-          downloadResult.fold(
-            (failure) {
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Error: ${failure.message}'),
-                  backgroundColor: Colors.red,
-                ),
-              );
-            },
-            (backup) {
-              if (!mounted) return;
-              _performRestore(notifier, backup);
-            },
-          );
-        }
-      },
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(success
+            ? 'Respaldo restaurado desde Drive'
+            : 'Error al restaurar respaldo'),
+        backgroundColor: success ? Colors.green : Colors.red,
+      ),
     );
   }
 
@@ -531,7 +535,8 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
     final confirmed = await ConfirmDialog.show(
       context,
       title: 'Restaurar desde archivo',
-      message: 'Esta accion reemplazara todos los datos actuales. Desea continuar?',
+      message:
+          'Esta accion reemplazara todos los datos actuales. Desea continuar?',
       confirmText: 'Restaurar',
       confirmColor: Colors.red,
     );
@@ -544,37 +549,24 @@ class _BackUpScreenState extends ConsumerState<BackUpScreen> {
     );
   }
 
-  Future<void> _performRestore(BackupNotifier notifier, Backup backup) async {
-    final confirmRestore = await ConfirmDialog.show(
+  Future<void> _signOut() async {
+    final confirmed = await ConfirmDialog.show(
       context,
-      title: 'Confirmar Restauracion',
-      message: 'Restaurar respaldo de ${app_date_utils.AppDateUtils.formatDateTime(backup.createdAt)}? '
-          'Los datos actuales seran reemplazados.',
-      confirmText: 'Si, Restaurar',
+      title: 'Cerrar sesion',
+      message: 'Se cerrara la sesion de Google Drive. Desea continuar?',
+      confirmText: 'Cerrar sesion',
       confirmColor: Colors.red,
     );
-    if (!confirmRestore || !mounted) return;
+    if (!confirmed) return;
 
-    final result = await notifier.restoreBackup(backup.fileName);
-    result.fold(
-      (failure) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al restaurar: ${failure.message}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      },
-      (_) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Datos restaurados exitosamente'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      },
+    await ref.read(cloudBackupServiceProvider.notifier).signOut();
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Sesion cerrada'),
+        backgroundColor: Colors.orange,
+      ),
     );
   }
 }

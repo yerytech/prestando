@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dartz/dartz.dart';
@@ -5,17 +6,20 @@ import 'package:prestando/core/errors/failures.dart';
 import 'package:prestando/domain/entities/backup.dart';
 import 'package:prestando/domain/usecases/backup/create_backup.dart';
 import 'package:prestando/domain/usecases/backup/restore_backup.dart';
-import 'package:prestando/domain/usecases/backup/upload_backup.dart';
 import 'package:prestando/domain/usecases/backup/get_backup_history.dart';
 import 'package:prestando/data/repositories/backup_repository_impl.dart';
 import 'package:prestando/data/datasources/remote/google_drive_datasource.dart';
+import 'package:prestando/data/datasources/remote/google_auth_datasource.dart';
+import 'package:prestando/data/models/backup_data.dart';
+import 'package:prestando/data/services/cloud_backup_service.dart';
+import 'package:prestando/core/constants/app_constants.dart';
 
 class BackupNotifier extends ChangeNotifier {
-  final CreateBackup _createBackup;
-  final RestoreBackup _restoreBackup;
-  final UploadBackup _uploadBackup;
-  final GetBackupHistory _getBackupHistory;
-  final BackupRepositoryImpl _repository;
+  late final BackupRepositoryImpl _repository;
+  late final CreateBackup _createBackup;
+  late final RestoreBackup _restoreBackup;
+  late final GetBackupHistory _getBackupHistory;
+  final CloudBackupService _cloudBackupService;
 
   AsyncValue<List<Backup>> backupHistory = const AsyncValue.data([]);
   AsyncValue<Backup?> currentBackup = const AsyncValue.data(null);
@@ -23,22 +27,16 @@ class BackupNotifier extends ChangeNotifier {
   double progress = 0.0;
   bool isBackingUp = false;
 
-  BackupNotifier()
-      : _repository = BackupRepositoryImpl(
-          driveDataSource: GoogleDriveDataSource(),
-        ),
-        _createBackup = CreateBackup(
-          BackupRepositoryImpl(driveDataSource: GoogleDriveDataSource()),
-        ),
-        _restoreBackup = RestoreBackup(
-          BackupRepositoryImpl(driveDataSource: GoogleDriveDataSource()),
-        ),
-        _uploadBackup = UploadBackup(
-          BackupRepositoryImpl(driveDataSource: GoogleDriveDataSource()),
-        ),
-        _getBackupHistory = GetBackupHistory(
-          BackupRepositoryImpl(driveDataSource: GoogleDriveDataSource()),
-        );
+  BackupNotifier(this._cloudBackupService) {
+    _repository = BackupRepositoryImpl(
+      driveDataSource: GoogleDriveDataSource(
+        authDataSource: GoogleAuthDataSource(),
+      ),
+    );
+    _createBackup = CreateBackup(_repository);
+    _restoreBackup = RestoreBackup(_repository);
+    _getBackupHistory = GetBackupHistory(_repository);
+  }
 
   Future<Either<Failure, Backup>> createBackup() async {
     isBackingUp = true;
@@ -53,7 +51,8 @@ class BackupNotifier extends ChangeNotifier {
       },
       (backup) {
         currentBackup = AsyncValue.data(backup);
-        backupStatus = const AsyncValue.data('Respaldo creado exitosamente');
+        backupStatus =
+            const AsyncValue.data('Respaldo creado exitosamente');
         progress = 1.0;
         loadHistory();
       },
@@ -77,7 +76,8 @@ class BackupNotifier extends ChangeNotifier {
       },
       (backup) {
         currentBackup = AsyncValue.data(backup);
-        backupStatus = const AsyncValue.data('Respaldo restaurado exitosamente');
+        backupStatus =
+            const AsyncValue.data('Respaldo restaurado exitosamente');
         progress = 1.0;
       },
     );
@@ -87,29 +87,73 @@ class BackupNotifier extends ChangeNotifier {
     return result;
   }
 
-  Future<Either<Failure, void>> uploadToDrive() async {
-    final current = currentBackup.value;
-    if (current == null) {
-      return Left(BackupFailure(message: 'No hay respaldo para subir'));
-    }
-
+  Future<bool> uploadToCloud() async {
+    isBackingUp = true;
     backupStatus = const AsyncValue.data('Subiendo a Google Drive...');
     progress = 0.5;
     notifyListeners();
 
-    final result = await _uploadBackup.call(current);
-    result.fold(
-      (failure) {
-        backupStatus = AsyncValue.error(failure, StackTrace.current);
-      },
-      (_) {
-        backupStatus = const AsyncValue.data('Respaldo subido a Drive exitosamente');
-        progress = 1.0;
-      },
-    );
+    try {
+      final jsonData = await _repository.exportDataToJson();
+      final dataMap = jsonDecode(jsonData) as Map<String, dynamic>;
+      final backupData = BackupData(
+        version: '1.0',
+        appVersion: AppConstants.appVersion,
+        lastBackup: DateTime.now(),
+        data: dataMap,
+      );
 
+      final success = await _cloudBackupService.uploadBackup(backupData);
+      if (success) {
+        backupStatus =
+            const AsyncValue.data('Respaldo subido a Drive exitosamente');
+        progress = 1.0;
+      } else {
+        backupStatus = const AsyncValue.data('Error al subir respaldo');
+      }
+      isBackingUp = false;
+      notifyListeners();
+      return success;
+    } catch (e) {
+      backupStatus = AsyncValue.error(e, StackTrace.current);
+      isBackingUp = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> downloadFromCloud() async {
+    isBackingUp = true;
+    backupStatus =
+        const AsyncValue.data('Descargando respaldo de Drive...');
+    progress = 0.3;
     notifyListeners();
-    return result;
+
+    try {
+      final backupData = await _cloudBackupService.downloadBackup();
+      if (backupData == null) {
+        backupStatus = const AsyncValue.data('No hay respaldo en Drive');
+        isBackingUp = false;
+        notifyListeners();
+        return false;
+      }
+
+      await _repository.importDataFromJson(
+        backupData.toJsonString(),
+      );
+
+      backupStatus =
+          const AsyncValue.data('Respaldo descargado exitosamente');
+      progress = 1.0;
+      isBackingUp = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      backupStatus = AsyncValue.error(e, StackTrace.current);
+      isBackingUp = false;
+      notifyListeners();
+      return false;
+    }
   }
 
   Future<void> loadHistory() async {
@@ -125,43 +169,6 @@ class BackupNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<Either<Failure, List<Backup>>> listDriveBackups() async {
-    try {
-      final result = await _repository.listDriveBackups();
-      return result;
-    } catch (e) {
-      return Left(BackupFailure(message: e.toString()));
-    }
-  }
-
-  Future<Either<Failure, Backup>> downloadFromDrive(String fileId) async {
-    isBackingUp = true;
-    backupStatus = const AsyncValue.data('Descargando respaldo de Drive...');
-    progress = 0.3;
-    notifyListeners();
-
-    try {
-      final result = await _repository.downloadBackupFromDrive(fileId);
-      result.fold(
-        (failure) {
-          backupStatus = AsyncValue.error(failure, StackTrace.current);
-        },
-        (backup) {
-          currentBackup = AsyncValue.data(backup);
-          backupStatus = const AsyncValue.data('Respaldo descargado exitosamente');
-          progress = 1.0;
-        },
-      );
-      return result;
-    } catch (e) {
-      backupStatus = AsyncValue.error(e, StackTrace.current);
-      return Left(BackupFailure(message: e.toString()));
-    } finally {
-      isBackingUp = false;
-      notifyListeners();
-    }
-  }
-
   void resetStatus() {
     backupStatus = const AsyncValue.data('');
     progress = 0.0;
@@ -170,5 +177,6 @@ class BackupNotifier extends ChangeNotifier {
 }
 
 final backupProvider = ChangeNotifierProvider<BackupNotifier>((ref) {
-  return BackupNotifier();
+  final cloudBackupService = ref.read(cloudBackupServiceProvider.notifier);
+  return BackupNotifier(cloudBackupService);
 });
