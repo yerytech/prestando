@@ -57,9 +57,13 @@ class AuthNotifier extends ChangeNotifier {
   }
 
   Future<Either<Failure, String>> signIn() async {
+    debugPrint('=== AuthNotifier.signIn() ===');
     final result = await _authRepository.signInWithGoogle();
     result.fold(
       (failure) {
+        debugPrint('=== AuthNotifier: Error al iniciar sesión ===');
+        debugPrint('Failure type: ${failure.runtimeType}');
+        debugPrint('Message: ${failure.message}');
         isSignedInState = AsyncValue.error(failure, StackTrace.current);
       },
       (id) {

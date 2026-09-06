@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:dartz/dartz.dart';
 import '../../core/errors/failures.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -13,7 +14,10 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       final account = await authDataSource.signIn();
       return Right(account.id);
-    } catch (e) {
+    } catch (e, stack) {
+      debugPrint('=== AuthRepositoryImpl.signInWithGoogle ERROR ===');
+      debugPrint('Exception: $e');
+      debugPrint('Stack trace: $stack');
       return Left(AuthFailure(message: e.toString()));
     }
   }

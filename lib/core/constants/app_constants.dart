@@ -16,6 +16,7 @@ class AppConstants {
   static const String googleDriveAppFolderName = 'PrestandoBackups';
   static const String backupFileNamePrefix = 'prestando_backup';
   static const String backupFileExtension = '.db';
+  static const String backupJsonFileName = 'prestando_backup.json';
   static const String backupZipExtension = '.zip';
 
   static const int maxRecentBackups = 10;

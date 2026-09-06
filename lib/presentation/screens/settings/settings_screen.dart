@@ -537,14 +537,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () async {
+                  debugPrint('=== Iniciando sesión con Google ===');
                   final result = await authNotifier.signIn();
                   result.fold(
                     (failure) {
+                      debugPrint('=== Error al iniciar sesión ===');
+                      debugPrint('Mensaje: ${failure.message}');
                       if (!mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text('Error: ${failure.message}'),
                           backgroundColor: Colors.red,
+                          duration: const Duration(seconds: 5),
                         ),
                       );
                     },
