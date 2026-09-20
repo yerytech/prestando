@@ -1,5 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Google Sign-In: Reemplazar con el Client ID de tu proyecto en Google Cloud Console -->
-    <string name="default_web_client_id" translatable="false">901381021784-9n5cto4k8l0i7fu709192rtaaghf1gon.apps.googleusercontent.com</string>
 </resources>
