@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/errors/exceptions.dart';
 import '../../core/errors/failures.dart';
 import '../../core/constants/db_constants.dart';
 import '../../core/utils/qr_utils.dart';
@@ -30,6 +31,10 @@ class PaymentRepositoryImpl implements PaymentRepository {
       final model = PaymentModel.fromEntity(payment);
       final saved = await localDataSource.registerPayment(model);
       return Right(saved.toEntity());
+    } on ValidationException catch (e) {
+      return Left(ValidationFailure(message: e.message));
+    } on NotFoundException catch (e) {
+      return Left(NotFoundFailure(message: e.message));
     } catch (e) {
       return Left(DatabaseFailure(message: e.toString()));
     }
@@ -94,6 +99,7 @@ class PaymentRepositoryImpl implements PaymentRepository {
         currentBalance: newBalance < 0 ? 0 : newBalance,
         remainingCapital: loanResult.capital - loanResult.capitalPaid,
         interestAmount: payment.interestAmount,
+        lateFeeAmount: payment.lateFeeAmount,
         dateTime: DateTime.now(),
         nextPaymentDate: isFullyPaid ? null : loanResult.nextPaymentDate,
         isFullyPaid: isFullyPaid,

@@ -33,6 +33,10 @@ class BusinessRepositoryImpl implements BusinessRepository {
         notificationsEnabled: (map['notifications_enabled'] as int?) == 1,
         darkMode: (map['dark_mode'] as int?) == 1,
         language: map['language'] as String? ?? 'es',
+        defaultPaperSize: map['default_paper_size'] as String? ?? 'mm80',
+        lateFeeEnabled: (map['late_fee_enabled'] as int?) == 1,
+        lateFeeRate: (map['late_fee_rate'] as num?)?.toDouble() ?? 5.0,
+        lateFeeGraceDays: (map['late_fee_grace_days'] as int?) ?? 0,
       ));
     } catch (e) {
       return Left(DatabaseFailure(message: e.toString()));
@@ -59,6 +63,10 @@ class BusinessRepositoryImpl implements BusinessRepository {
           'notifications_enabled': settings.notificationsEnabled ? 1 : 0,
           'dark_mode': settings.darkMode ? 1 : 0,
           'language': settings.language,
+          'default_paper_size': settings.defaultPaperSize,
+          'late_fee_enabled': settings.lateFeeEnabled ? 1 : 0,
+          'late_fee_rate': settings.lateFeeRate,
+          'late_fee_grace_days': settings.lateFeeGraceDays,
         },
         where: 'id = ?',
         whereArgs: [1],

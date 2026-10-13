@@ -14,6 +14,7 @@ class Receipt {
   final double currentBalance;
   final double remainingCapital;
   final double interestAmount;
+  final double lateFeeAmount;
   final DateTime dateTime;
   final DateTime? nextPaymentDate;
   final bool isFullyPaid;
@@ -36,6 +37,7 @@ class Receipt {
     required this.currentBalance,
     required this.remainingCapital,
     required this.interestAmount,
+    this.lateFeeAmount = 0,
     required this.dateTime,
     this.nextPaymentDate,
     this.isFullyPaid = false,
@@ -59,6 +61,7 @@ class Receipt {
     double? currentBalance,
     double? remainingCapital,
     double? interestAmount,
+    double? lateFeeAmount,
     DateTime? dateTime,
     DateTime? nextPaymentDate,
     bool? isFullyPaid,
@@ -81,6 +84,7 @@ class Receipt {
       currentBalance: currentBalance ?? this.currentBalance,
       remainingCapital: remainingCapital ?? this.remainingCapital,
       interestAmount: interestAmount ?? this.interestAmount,
+      lateFeeAmount: lateFeeAmount ?? this.lateFeeAmount,
       dateTime: dateTime ?? this.dateTime,
       nextPaymentDate: nextPaymentDate ?? this.nextPaymentDate,
       isFullyPaid: isFullyPaid ?? this.isFullyPaid,

@@ -38,6 +38,13 @@ class _ClientSelectScreenState extends ConsumerState<ClientSelectScreen> {
     }
   }
 
+  Future<void> _createClient() async {
+    final result = await Navigator.pushNamed(context, '/client/new');
+    if (result is Client && mounted) {
+      Navigator.pop(context, result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -67,6 +74,11 @@ class _ClientSelectScreenState extends ConsumerState<ClientSelectScreen> {
           ),
           Expanded(child: _buildBody(theme, clientsAsync)),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _createClient,
+        icon: const Icon(Icons.person_add),
+        label: const Text('Nuevo Cliente'),
       ),
     );
   }

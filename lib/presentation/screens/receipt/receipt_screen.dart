@@ -201,6 +201,8 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
           ],
           _buildDivider(theme),
           _buildSignatureSection(theme),
+          _buildDivider(theme),
+          _buildFooter(theme),
           const SizedBox(height: 16),
         ],
       ),
@@ -343,7 +345,7 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   }
 
   Widget _buildBreakdown(ThemeData theme, Receipt r) {
-    final capitalAmount = r.amountPaid - r.interestAmount;
+    final capitalAmount = r.amountPaid - r.interestAmount - r.lateFeeAmount;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Column(
@@ -351,6 +353,15 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
         children: [
           _sectionTitle(theme, 'DETALLE DEL PAGO'),
           const SizedBox(height: 8),
+          if (r.lateFeeAmount > 0) ...[
+            _labelValueRow(
+              theme,
+              'Aplicado a Mora:',
+              NumberUtils.formatCurrency(r.lateFeeAmount),
+              valueColor: Colors.red,
+            ),
+            const SizedBox(height: 4),
+          ],
           _labelValueRow(
             theme,
             'Aplicado a Interés:',
@@ -471,6 +482,31 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
     );
   }
 
+  Widget _buildFooter(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Column(
+        children: [
+          Text(
+            '¡Gracias por su pago!',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Este documento es un comprobante de pago oficial.',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildQrSection(ThemeData theme, Receipt r) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -548,17 +584,20 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   }
 
   Future<void> _printReceipt(BuildContext context, Receipt r) async {
+    if (!mounted) return;
     try {
       final business = ref.read(businessSettingsProvider).valueOrNull;
+      final size = ReceiptPaperSize.fromName(business?.defaultPaperSize);
       final pdfBytes = await _pdfService.generateReceiptPdf(
         r,
+        paperSize: size,
         logoPath: business?.logoPath,
         address: business?.address,
         phone: business?.phone,
         email: business?.email,
         rnc: business?.rnc,
       );
-      await _printService.printReceipt(pdfBytes);
+      await _printService.printReceipt(pdfBytes, format: size.pageFormat);
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -573,8 +612,10 @@ class _ReceiptScreenState extends ConsumerState<ReceiptScreen> {
   Future<void> _generateAndSharePdf(BuildContext context, Receipt r) async {
     try {
       final business = ref.read(businessSettingsProvider).valueOrNull;
+      final size = ReceiptPaperSize.fromName(business?.defaultPaperSize);
       final pdfBytes = await _pdfService.generateReceiptPdf(
         r,
+        paperSize: size,
         logoPath: business?.logoPath,
         address: business?.address,
         phone: business?.phone,

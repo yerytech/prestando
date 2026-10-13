@@ -5,6 +5,7 @@ import '../../models/loan_model.dart';
 import '../../models/receipt_model.dart';
 import '../../../core/errors/exceptions.dart';
 import '../../../core/constants/db_constants.dart';
+import '../../../core/utils/number_utils.dart';
 import '../../../domain/entities/loan.dart';
 
 class PaymentLocalDataSource {
@@ -13,6 +14,28 @@ class PaymentLocalDataSource {
   Future<PaymentModel> registerPayment(PaymentModel payment) async {
     try {
       final db = await _db;
+
+      final existingMaps = await db.query(
+        DbConstants.tableLoans,
+        where: 'id = ?',
+        whereArgs: [payment.loanId],
+      );
+      if (existingMaps.isEmpty) {
+        throw NotFoundException(message: 'Préstamo no encontrado');
+      }
+      final existingLoan = LoanModel.fromMap(existingMaps.first);
+      final pendingBalance = existingLoan.balance;
+      final pendingLateFee = existingLoan.lateFee();
+      final totalDue = pendingBalance + pendingLateFee;
+      if (payment.amount > totalDue + 0.0001) {
+        final formatted = NumberUtils.formatCurrency(
+          totalDue < 0 ? 0 : totalDue,
+        );
+        throw ValidationException(
+          message: 'El monto excede el saldo pendiente de $formatted',
+        );
+      }
+
       return await db.transaction((txn) async {
         final loanMaps = await txn.query(
           DbConstants.tableLoans,
@@ -24,9 +47,16 @@ class PaymentLocalDataSource {
         }
         final loan = LoanModel.fromMap(loanMaps.first);
 
+        double lateFeeAmount = 0;
         double capitalAmount = 0;
         double interestAmount = 0;
         double remaining = payment.amount;
+
+        final pendingLateFee = loan.lateFee();
+        if (pendingLateFee > 0 && remaining > 0) {
+          lateFeeAmount = remaining >= pendingLateFee ? pendingLateFee : remaining;
+          remaining -= lateFeeAmount;
+        }
 
         final pendingInterest = (loan.capital * loan.interestRate / 100) - loan.interestPaid;
         if (pendingInterest > 0 && remaining > 0) {
@@ -42,6 +72,7 @@ class PaymentLocalDataSource {
           amount: payment.amount,
           capitalAmount: capitalAmount,
           interestAmount: interestAmount,
+          lateFeeAmount: lateFeeAmount,
           paymentDate: payment.paymentDate,
           receiptNumber: payment.receiptNumber,
           type: payment.type,
@@ -91,6 +122,8 @@ class PaymentLocalDataSource {
     } on DatabaseException {
       rethrow;
     } on NotFoundException {
+      rethrow;
+    } on ValidationException {
       rethrow;
     } catch (e) {
       throw DatabaseException(message: 'Error al registrar pago: $e');

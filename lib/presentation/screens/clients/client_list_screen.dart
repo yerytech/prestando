@@ -118,7 +118,7 @@ class _ClientListScreenState extends ConsumerState<ClientListScreen> {
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
           final result = await Navigator.pushNamed(context, '/client/new');
-          if (result == true && mounted) {
+          if (result != null && mounted) {
             ref.read(clientListProvider.notifier).loadClients();
           }
         },
@@ -162,7 +162,7 @@ class _ClientListScreenState extends ConsumerState<ClientListScreen> {
             actionLabel: 'Agregar Cliente',
             onAction: () async {
               final result = await Navigator.pushNamed(context, '/client/new');
-              if (result == true && mounted) {
+              if (result != null && mounted) {
                 ref.read(clientListProvider.notifier).loadClients();
               }
             },

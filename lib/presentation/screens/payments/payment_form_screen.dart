@@ -10,6 +10,8 @@ import 'package:prestando/core/utils/validators.dart';
 import 'package:prestando/domain/entities/loan.dart';
 import 'package:prestando/domain/entities/payment.dart';
 import 'package:prestando/domain/entities/receipt.dart';
+import 'package:prestando/domain/repositories/business_repository.dart';
+import 'package:prestando/presentation/providers/business_settings_provider.dart';
 import 'package:prestando/presentation/providers/loan_providers.dart';
 import 'package:prestando/presentation/providers/payment_providers.dart';
 
@@ -38,6 +40,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
 
   DateTime _paymentDate = DateTime.now();
   bool _isSaving = false;
+  bool _paymentRegistered = false;
   Receipt? _lastReceipt;
   String _paymentMethod = 'Efectivo';
 
@@ -84,32 +87,51 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
     return parsed ?? 0;
   }
 
+  double get _pendingLateFee {
+    if (_loan == null) return 0;
+    return _loan!.lateFee();
+  }
+
+  double get _totalDue {
+    if (_loan == null) return 0;
+    return _loan!.balance + _pendingLateFee;
+  }
+
+  double get _lateFeeAmount {
+    if (_loan == null || _amount <= 0) return 0;
+    return _amount >= _pendingLateFee ? _pendingLateFee : _amount;
+  }
+
   double get _interestAmount {
     if (_loan == null || _amount <= 0) return 0;
+    final afterLateFee = _amount - _lateFeeAmount;
+    if (afterLateFee <= 0) return 0;
     final pendingInterest = _loan!.pendingInterest;
-    return _amount >= pendingInterest ? pendingInterest : _amount;
+    return afterLateFee >= pendingInterest ? pendingInterest : afterLateFee;
   }
 
   double get _capitalAmount {
     if (_loan == null || _amount <= 0) return 0;
+    final afterLateFee = _amount - _lateFeeAmount;
     final pendingInterest = _loan!.pendingInterest;
-    if (_amount <= pendingInterest) return 0;
+    if (afterLateFee <= pendingInterest) return 0;
     final remainingCapital = _loan!.pendingCapital;
-    final toCapital = _amount - pendingInterest;
+    final toCapital = afterLateFee - pendingInterest;
     return toCapital >= remainingCapital ? remainingCapital : toCapital;
   }
 
   double get _excessAmount {
     if (_loan == null || _amount <= 0) return 0;
-    final totalNeeded = _loan!.pendingInterest + _loan!.pendingCapital;
+    final totalNeeded =
+        _pendingLateFee + _loan!.pendingInterest + _loan!.pendingCapital;
     return _amount > totalNeeded ? (_amount - totalNeeded) : 0;
   }
 
   String? get _validationError {
     if (_loan == null) return null;
     if (_amount <= 0) return null;
-    if (_amount > _loan!.balance) {
-      return 'El monto excede el saldo pendiente de ${NumberUtils.formatCurrency(_loan!.balance)}';
+    if (_amount > _totalDue) {
+      return 'El monto excede el saldo pendiente de ${NumberUtils.formatCurrency(_totalDue)}';
     }
     return null;
   }
@@ -132,6 +154,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isSaving || _paymentRegistered) return;
     if (!_formKey.currentState!.validate()) return;
     if (!_isValid) return;
 
@@ -143,6 +166,7 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
       amount: _amount,
       capitalAmount: _capitalAmount,
       interestAmount: _interestAmount,
+      lateFeeAmount: _lateFeeAmount,
       paymentDate: _paymentDate,
       notes: _notesController.text.trim().isEmpty ? null : _notesController.text.trim(),
     );
@@ -182,7 +206,10 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
         );
 
         if (!mounted) return;
-        setState(() => _isSaving = false);
+        setState(() {
+          _isSaving = false;
+          _paymentRegistered = true;
+        });
         _showSuccessDialog();
       },
     );
@@ -226,9 +253,10 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                   child: _actionButton(
                     icon: Icons.print,
                     label: 'Imprimir',
-                    onPressed: () {
+                    onPressed: () async {
                       Navigator.pop(ctx);
-                      _printReceipt(context);
+                      await _printReceipt(context);
+                      if (mounted) Navigator.pop(context, true);
                     },
                   ),
                 ),
@@ -237,9 +265,10 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                   child: _actionButton(
                     icon: Icons.picture_as_pdf,
                     label: 'Compartir PDF',
-                    onPressed: () {
+                    onPressed: () async {
                       Navigator.pop(ctx);
-                      _sharePdf(context);
+                      await _sharePdf(context);
+                      if (mounted) Navigator.pop(context, true);
                     },
                   ),
                 ),
@@ -286,12 +315,26 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
     );
   }
 
+  BusinessSettings? get _business =>
+      ref.read(businessSettingsProvider).valueOrNull;
+
   Future<void> _printReceipt(BuildContext context) async {
     final r = _lastReceipt;
     if (r == null) return;
+    if (!mounted) return;
     try {
-      final pdfBytes = await _pdfService.generateReceiptPdf(r);
-      await _printService.printReceipt(pdfBytes);
+      final business = _business;
+      final size = ReceiptPaperSize.fromName(business?.defaultPaperSize);
+      final pdfBytes = await _pdfService.generateReceiptPdf(
+        r,
+        paperSize: size,
+        logoPath: business?.logoPath,
+        address: business?.address,
+        phone: business?.phone,
+        email: business?.email,
+        rnc: business?.rnc,
+      );
+      await _printService.printReceipt(pdfBytes, format: size.pageFormat);
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -307,7 +350,17 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
     final r = _lastReceipt;
     if (r == null) return;
     try {
-      final pdfBytes = await _pdfService.generateReceiptPdf(r);
+      final business = _business;
+      final size = ReceiptPaperSize.fromName(business?.defaultPaperSize);
+      final pdfBytes = await _pdfService.generateReceiptPdf(
+        r,
+        paperSize: size,
+        logoPath: business?.logoPath,
+        address: business?.address,
+        phone: business?.phone,
+        email: business?.email,
+        rnc: business?.rnc,
+      );
       await _shareService.sharePdf(
         pdfBytes: pdfBytes,
         fileName: 'recibo_${r.receiptNumber.replaceAll('/', '_')}.pdf',
@@ -403,7 +456,8 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
             ],
             const SizedBox(height: 24),
             FilledButton.icon(
-              onPressed: _isSaving || !_isValid ? null : _submit,
+              onPressed:
+                  _isSaving || _paymentRegistered || !_isValid ? null : _submit,
               icon: _isSaving
                   ? const SizedBox(
                       width: 18,
@@ -413,8 +467,14 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Icon(Icons.check_circle),
-              label: const Text('Registrar Pago'),
+                  : Icon(
+                      _paymentRegistered
+                          ? Icons.check_circle
+                          : Icons.check_circle_outline,
+                    ),
+              label: Text(
+                _paymentRegistered ? 'Pago ya registrado' : 'Registrar Pago',
+              ),
               style: FilledButton.styleFrom(
                 backgroundColor: _isValid ? null : null,
               ),
@@ -452,6 +512,12 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
             _infoRow('Interes', NumberUtils.formatCurrency(loan.calculatedInterest), theme),
             _infoRow('Saldo Pendiente', NumberUtils.formatCurrency(loan.balance), theme,
                 valueColor: loan.balance > 0 ? Colors.orange : Colors.green),
+            if (_pendingLateFee > 0) ...[
+              _infoRow('Mora por Atraso', NumberUtils.formatCurrency(_pendingLateFee), theme,
+                  valueColor: Colors.red),
+              _infoRow('Total a Pagar', NumberUtils.formatCurrency(_totalDue), theme,
+                  isBold: true, valueColor: Colors.red),
+            ],
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -495,6 +561,9 @@ class _PaymentFormScreenState extends ConsumerState<PaymentFormScreen> {
               ],
             ),
             const SizedBox(height: 12),
+            if (_lateFeeAmount > 0)
+              _infoRow('Mora', NumberUtils.formatCurrency(_lateFeeAmount), theme,
+                  valueColor: Colors.red),
             _infoRow('Interes', NumberUtils.formatCurrency(_interestAmount), theme,
                 valueColor: Colors.orange),
             _infoRow('Capital', NumberUtils.formatCurrency(_capitalAmount), theme,

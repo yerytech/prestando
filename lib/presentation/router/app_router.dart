@@ -16,6 +16,9 @@ import 'package:prestando/presentation/screens/receipt/receipt_screen.dart';
 import 'package:prestando/presentation/screens/settings/settings_screen.dart';
 import 'package:prestando/presentation/screens/splash/splash_screen.dart';
 
+final RouteObserver<PageRoute<dynamic>> routeObserver =
+    RouteObserver<PageRoute<dynamic>>();
+
 class AppRouter {
   AppRouter._();
 

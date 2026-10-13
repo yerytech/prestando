@@ -13,6 +13,8 @@ class Loan {
   final double capitalPaid;
   final double interestPaid;
   final bool cumulativeInterest;
+  final double lateFeeRate;
+  final int lateFeeGraceDays;
   final DateTime? nextPaymentDate;
   final String? notes;
 
@@ -27,6 +29,8 @@ class Loan {
     this.capitalPaid = 0.0,
     this.interestPaid = 0.0,
     this.cumulativeInterest = true,
+    this.lateFeeRate = 0.0,
+    this.lateFeeGraceDays = 0,
     this.nextPaymentDate,
     this.notes,
   });
@@ -38,6 +42,33 @@ class Loan {
   double get pendingInterest => calculatedInterest - interestPaid;
 
   bool get isFullyPaid => balance <= 0;
+
+  int get periodDays => type == LoanType.weekly ? 7 : 30;
+
+  bool get hasLateFee => lateFeeRate > 0;
+
+  int daysOverdue({DateTime? now}) {
+    if (nextPaymentDate == null || isFullyPaid) return 0;
+    final current = now ?? DateTime.now();
+    final diff = current.difference(nextPaymentDate!).inDays - lateFeeGraceDays;
+    return diff > 0 ? diff : 0;
+  }
+
+  int periodsLate({DateTime? now}) {
+    final days = daysOverdue(now: now);
+    if (days <= 0) return 0;
+    return (days / periodDays).ceil();
+  }
+
+  double lateFee({DateTime? now}) {
+    if (!hasLateFee || isFullyPaid) return 0;
+    final periods = periodsLate(now: now);
+    if (periods <= 0) return 0;
+    final base = pendingCapital > 0 ? pendingCapital : 0.0;
+    return base * (lateFeeRate / 100) * periods;
+  }
+
+  double get balanceWithLateFee => balance + lateFee();
 
   int get elapsedPeriods {
     final now = DateTime.now();
@@ -75,6 +106,8 @@ class Loan {
     double? capitalPaid,
     double? interestPaid,
     bool? cumulativeInterest,
+    double? lateFeeRate,
+    int? lateFeeGraceDays,
     DateTime? nextPaymentDate,
     String? notes,
   }) {
@@ -89,6 +122,8 @@ class Loan {
       capitalPaid: capitalPaid ?? this.capitalPaid,
       interestPaid: interestPaid ?? this.interestPaid,
       cumulativeInterest: cumulativeInterest ?? this.cumulativeInterest,
+      lateFeeRate: lateFeeRate ?? this.lateFeeRate,
+      lateFeeGraceDays: lateFeeGraceDays ?? this.lateFeeGraceDays,
       nextPaymentDate: nextPaymentDate ?? this.nextPaymentDate,
       notes: notes ?? this.notes,
     );

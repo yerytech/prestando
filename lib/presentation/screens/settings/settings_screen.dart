@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:prestando/core/constants/app_constants.dart';
+import 'package:prestando/core/services/pdf_generation_service.dart';
 import 'package:prestando/core/utils/validators.dart';
 import 'package:prestando/data/repositories/business_repository_impl.dart';
 import 'package:prestando/domain/repositories/business_repository.dart';
@@ -28,6 +29,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late TextEditingController _phoneController;
   late TextEditingController _emailController;
   late TextEditingController _rncController;
+  late TextEditingController _lateFeeRateController;
+  late TextEditingController _lateFeeGraceController;
 
   BusinessSettings _settings = const BusinessSettings();
   bool _isLoading = true;
@@ -42,6 +45,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _phoneController = TextEditingController();
     _emailController = TextEditingController();
     _rncController = TextEditingController();
+    _lateFeeRateController = TextEditingController();
+    _lateFeeGraceController = TextEditingController();
     _loadSettings();
   }
 
@@ -52,6 +57,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _phoneController.dispose();
     _emailController.dispose();
     _rncController.dispose();
+    _lateFeeRateController.dispose();
+    _lateFeeGraceController.dispose();
     super.dispose();
   }
 
@@ -67,6 +74,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _phoneController.text = settings.phone ?? '';
         _emailController.text = settings.email ?? '';
         _rncController.text = settings.rnc ?? '';
+        _lateFeeRateController.text = settings.lateFeeRate.toString();
+        _lateFeeGraceController.text = settings.lateFeeGraceDays.toString();
         _logoPath = settings.logoPath;
       },
     );
@@ -85,6 +94,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       email: _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
       rnc: _rncController.text.trim().isEmpty ? null : _rncController.text.trim(),
       logoPath: _logoPath,
+      lateFeeRate: double.tryParse(
+            _lateFeeRateController.text.trim().replaceAll(',', '.'),
+          ) ??
+          _settings.lateFeeRate,
+      lateFeeGraceDays: int.tryParse(_lateFeeGraceController.text.trim()) ??
+          _settings.lateFeeGraceDays,
     );
 
     final result = await _businessRepository.updateSettings(updated);
@@ -100,6 +115,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       },
       (_) {
         setState(() => _settings = updated);
+        ref.invalidate(businessSettingsProvider);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -389,6 +405,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const Divider(height: 4),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Tamaño de impresión'),
+              subtitle: const Text('Impresora térmica o A4 (impresión y compartir)'),
+              leading: const Icon(Icons.print),
+              trailing: DropdownButton<String>(
+                value: _settings.defaultPaperSize,
+                underline: const SizedBox(),
+                items: [
+                  for (final size in ReceiptPaperSize.values)
+                    DropdownMenuItem(value: size.name, child: Text(size.label)),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    setState(() {
+                      _settings = _settings.copyWith(defaultPaperSize: v);
+                    });
+                  }
+                },
+              ),
+            ),
+            const Divider(height: 4),
             SwitchListTile(
               title: const Text('Modo Oscuro'),
               value: themeMode == ThemeMode.dark,
@@ -412,6 +450,54 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               secondary: const Icon(Icons.notifications),
               contentPadding: EdgeInsets.zero,
             ),
+            const Divider(height: 4),
+            SwitchListTile(
+              title: const Text('Cobrar mora por atraso'),
+              subtitle: const Text('Se aplica al crear prestamos nuevos'),
+              value: _settings.lateFeeEnabled,
+              onChanged: (v) {
+                setState(() {
+                  _settings = _settings.copyWith(lateFeeEnabled: v);
+                });
+              },
+              secondary: const Icon(Icons.gavel),
+              contentPadding: EdgeInsets.zero,
+            ),
+            if (_settings.lateFeeEnabled)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _lateFeeRateController,
+                        decoration: const InputDecoration(
+                          labelText: 'Mora (%)',
+                          suffixText: '/ periodo',
+                        ),
+                        keyboardType:
+                            const TextInputType.numberWithOptions(decimal: true),
+                        validator: (v) {
+                          final t = (v ?? '').trim();
+                          final p = double.tryParse(t.replaceAll(',', '.'));
+                          if (p == null || p < 0) return 'Invalido';
+                          return null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _lateFeeGraceController,
+                        decoration: const InputDecoration(
+                          labelText: 'Dias de gracia',
+                        ),
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),

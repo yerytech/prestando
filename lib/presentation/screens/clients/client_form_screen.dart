@@ -82,16 +82,16 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
             ),
           );
         },
-        (_) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(_isEditing ? 'Cliente actualizado' : 'Cliente creado'),
-              backgroundColor: Colors.green,
-            ),
-          );
-          Navigator.pop(context, true);
-        },
+      (saved) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_isEditing ? 'Cliente actualizado' : 'Cliente creado'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        Navigator.pop(context, saved);
+      },
       );
     } catch (e) {
       if (!mounted) return;

@@ -14,6 +14,8 @@ class LoanModel extends Loan {
     super.capitalPaid,
     super.interestPaid,
     super.cumulativeInterest,
+    super.lateFeeRate,
+    super.lateFeeGraceDays,
     super.nextPaymentDate,
     super.notes,
   });
@@ -30,6 +32,8 @@ class LoanModel extends Loan {
       capitalPaid: loan.capitalPaid,
       interestPaid: loan.interestPaid,
       cumulativeInterest: loan.cumulativeInterest,
+      lateFeeRate: loan.lateFeeRate,
+      lateFeeGraceDays: loan.lateFeeGraceDays,
       nextPaymentDate: loan.nextPaymentDate,
       notes: loan.notes,
     );
@@ -47,6 +51,8 @@ class LoanModel extends Loan {
       capitalPaid: (map['capital_paid'] as num?)?.toDouble() ?? 0.0,
       interestPaid: (map['interest_paid'] as num?)?.toDouble() ?? 0.0,
       cumulativeInterest: (map['cumulative_interest'] as int?) == 1,
+      lateFeeRate: (map['late_fee_rate'] as num?)?.toDouble() ?? 0.0,
+      lateFeeGraceDays: (map['late_fee_grace_days'] as int?) ?? 0,
       nextPaymentDate: map['next_payment_date'] != null ? DateTime.parse(map['next_payment_date'] as String) : null,
       notes: map['notes'] as String?,
     );
@@ -64,6 +70,8 @@ class LoanModel extends Loan {
       'capital_paid': capitalPaid,
       'interest_paid': interestPaid,
       'cumulative_interest': cumulativeInterest ? 1 : 0,
+      'late_fee_rate': lateFeeRate,
+      'late_fee_grace_days': lateFeeGraceDays,
       'next_payment_date': nextPaymentDate?.toIso8601String(),
       'notes': notes,
     };
@@ -80,6 +88,8 @@ class LoanModel extends Loan {
         capitalPaid: capitalPaid,
         interestPaid: interestPaid,
         cumulativeInterest: cumulativeInterest,
+        lateFeeRate: lateFeeRate,
+        lateFeeGraceDays: lateFeeGraceDays,
         nextPaymentDate: nextPaymentDate,
         notes: notes,
       );

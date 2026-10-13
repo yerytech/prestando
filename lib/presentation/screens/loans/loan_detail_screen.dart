@@ -19,10 +19,12 @@ class LoanDetailScreen extends ConsumerStatefulWidget {
 class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
   bool _isLoading = true;
   String? _clientName;
+  late Loan _loan;
 
   @override
   void initState() {
     super.initState();
+    _loan = widget.loan;
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadData());
   }
 
@@ -46,7 +48,10 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
       state.whenOrNull(
         data: (data) {
           if (data != null) {
-            setState(() => _clientName = data.client.nombreCompleto);
+            setState(() {
+              _clientName = data.client.nombreCompleto;
+              _loan = data.loan;
+            });
           }
         },
       );
@@ -96,13 +101,13 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
       _payments.fold(0.0, (sum, p) => sum + p.amount);
 
   double get _progress =>
-      widget.loan.totalAmount > 0
-          ? (_totalPaid / widget.loan.totalAmount).clamp(0.0, 1.0)
+      _loan.totalAmount > 0
+          ? (_totalPaid / _loan.totalAmount).clamp(0.0, 1.0)
           : 0.0;
 
   String? get _nextPaymentDateLabel {
-    if (widget.loan.nextPaymentDate == null) return null;
-    final next = widget.loan.nextPaymentDate!;
+    if (_loan.nextPaymentDate == null) return null;
+    final next = _loan.nextPaymentDate!;
     if (AppDateUtils.isToday(next)) return 'Hoy';
     if (AppDateUtils.isTomorrow(next)) return 'Manana';
     return AppDateUtils.formatDate(next);
@@ -111,7 +116,7 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final loan = widget.loan;
+    final loan = _loan;
     final payments = _payments;
 
     return Scaffold(
@@ -235,6 +240,29 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
                           theme,
                           isTotal: true,
                           valueColor: Colors.orange,
+                        ),
+                      ],
+                      if (loan.hasLateFee) ...[
+                        const Divider(height: 24),
+                        _summaryRow(
+                          'Mora por Atraso (${_formatRate(loan.lateFeeRate)}%/${loan.type == LoanType.weekly ? 'sem' : 'mes'})',
+                          NumberUtils.formatCurrency(loan.lateFee()),
+                          theme,
+                          valueColor: loan.lateFee() > 0 ? Colors.red : null,
+                        ),
+                        if (loan.daysOverdue() > 0)
+                          _summaryRow(
+                            'Días de Atraso',
+                            '${loan.daysOverdue()}',
+                            theme,
+                            valueColor: Colors.red,
+                          ),
+                        _summaryRow(
+                          'Total a Pagar',
+                          NumberUtils.formatCurrency(loan.balanceWithLateFee),
+                          theme,
+                          isTotal: true,
+                          valueColor: Colors.red,
                         ),
                       ],
                     ],
@@ -485,6 +513,12 @@ class _LoanDetailScreenState extends ConsumerState<LoanDetailScreen> {
         );
       }),
     );
+  }
+
+  String _formatRate(double rate) {
+    return rate == rate.truncateToDouble()
+        ? rate.toStringAsFixed(0)
+        : rate.toStringAsFixed(1);
   }
 
   Widget _summaryRow(

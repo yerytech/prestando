@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prestando/core/constants/app_constants.dart';
 import 'package:prestando/core/utils/number_utils.dart';
 import 'package:prestando/presentation/providers/dashboard_providers.dart';
+import 'package:prestando/presentation/router/app_router.dart';
 import 'package:prestando/presentation/widgets/common/empty_state.dart';
 import 'package:prestando/presentation/widgets/common/stat_card.dart';
 
@@ -13,13 +14,34 @@ class DashboardScreen extends ConsumerStatefulWidget {
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+class _DashboardScreenState extends ConsumerState<DashboardScreen>
+    with RouteAware {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(dashboardProvider.notifier).loadDashboard();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute) {
+      routeObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void dispose() {
+    routeObserver.unsubscribe(this);
+    super.dispose();
+  }
+
+  @override
+  void didPopNext() {
+    ref.read(dashboardProvider.notifier).loadDashboard();
   }
 
   @override

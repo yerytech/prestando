@@ -6,6 +6,8 @@ import 'package:prestando/core/utils/number_utils.dart';
 import 'package:prestando/core/utils/validators.dart';
 import 'package:prestando/domain/entities/client.dart';
 import 'package:prestando/domain/entities/loan.dart';
+import 'package:prestando/domain/repositories/business_repository.dart';
+import 'package:prestando/presentation/providers/business_settings_provider.dart';
 import 'package:prestando/presentation/providers/loan_providers.dart';
 
 class LoanFormScreen extends ConsumerStatefulWidget {
@@ -21,6 +23,7 @@ class _LoanFormScreenState extends ConsumerState<LoanFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _capitalController;
   late final TextEditingController _interestRateController;
+  late final TextEditingController _lateFeeController;
   late final TextEditingController _notesController;
 
   Client? _selectedClient;
@@ -36,17 +39,21 @@ class _LoanFormScreenState extends ConsumerState<LoanFormScreen> {
     _capitalController = TextEditingController();
     _interestRateController =
         TextEditingController(text: AppConstants.defaultInterestRate.toString());
+    _lateFeeController = TextEditingController();
     _notesController = TextEditingController();
     _capitalController.addListener(_onUpdatePreview);
     _interestRateController.addListener(_onUpdatePreview);
+    _lateFeeController.addListener(_onUpdatePreview);
   }
 
   @override
   void dispose() {
     _capitalController.removeListener(_onUpdatePreview);
     _interestRateController.removeListener(_onUpdatePreview);
+    _lateFeeController.removeListener(_onUpdatePreview);
     _capitalController.dispose();
     _interestRateController.dispose();
+    _lateFeeController.dispose();
     _notesController.dispose();
     super.dispose();
   }
@@ -65,6 +72,19 @@ class _LoanFormScreenState extends ConsumerState<LoanFormScreen> {
       _interestRateController.text.replaceAll(',', '.'),
     );
     return parsed ?? 0;
+  }
+
+  double? get _lateFeeOverride {
+    final text = _lateFeeController.text.trim();
+    if (text.isEmpty) return null;
+    return double.tryParse(text.replaceAll(',', '.'));
+  }
+
+  double _resolveLateFeeRate(BusinessSettings? global) {
+    final override = _lateFeeOverride;
+    if (override != null && override > 0) return override;
+    if (global == null) return 0.0;
+    return global.lateFeeEnabled ? global.lateFeeRate : 0.0;
   }
 
   double get _calculatedInterest => _capital * (_interestRate / 100);
@@ -103,6 +123,8 @@ class _LoanFormScreenState extends ConsumerState<LoanFormScreen> {
 
     if (!_formKey.currentState!.validate()) return;
 
+    final global = ref.read(businessSettingsProvider).valueOrNull;
+
     setState(() => _isSaving = true);
 
     try {
@@ -113,6 +135,8 @@ class _LoanFormScreenState extends ConsumerState<LoanFormScreen> {
         loanDate: _loanDate,
         type: _loanType,
         cumulativeInterest: _cumulativeInterest,
+        lateFeeRate: _resolveLateFeeRate(global),
+        lateFeeGraceDays: global?.lateFeeGraceDays ?? 0,
         notes: _notesController.text.trim().isEmpty
             ? null
             : _notesController.text.trim(),
@@ -158,6 +182,8 @@ class _LoanFormScreenState extends ConsumerState<LoanFormScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final global = ref.watch(businessSettingsProvider).valueOrNull;
+    final effectiveLateFeeRate = _resolveLateFeeRate(global);
 
     return Scaffold(
       appBar: AppBar(
@@ -246,6 +272,29 @@ class _LoanFormScreenState extends ConsumerState<LoanFormScreen> {
                 validator: Validators.validateInterestRate,
               ),
               const SizedBox(height: 16),
+              TextFormField(
+                controller: _lateFeeController,
+                decoration: InputDecoration(
+                  labelText: 'Mora por atraso (%, opcional)',
+                  prefixIcon: const Icon(Icons.gavel),
+                  helperText: global == null
+                      ? 'Cargando...'
+                      : global.lateFeeEnabled
+                          ? 'Global: ${global.lateFeeRate}% (+${global.lateFeeGraceDays}d gracia). Dejar vacio para usarla'
+                          : 'Mora global desactivada en Ajustes',
+                ),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                validator: (v) {
+                  final text = (v ?? '').trim();
+                  if (text.isEmpty) return null;
+                  final parsed = double.tryParse(text.replaceAll(',', '.'));
+                  if (parsed == null) return 'Numero invalido';
+                  if (parsed < 0) return 'Debe ser mayor o igual a 0';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
               InkWell(
                 onTap: _selectDate,
                 borderRadius: BorderRadius.circular(12),
@@ -328,6 +377,15 @@ class _LoanFormScreenState extends ConsumerState<LoanFormScreen> {
                         NumberUtils.formatCurrency(_calculatedInterest),
                         theme,
                       ),
+                      if (effectiveLateFeeRate > 0) ...[
+                        const SizedBox(height: 8),
+                        _summaryRow(
+                          'Mora por atraso',
+                          '$effectiveLateFeeRate% / ${_loanType == LoanType.weekly ? "semana" : "mes"}',
+                          theme,
+                          valueColor: Colors.red,
+                        ),
+                      ],
                       const Divider(height: 24),
                       _summaryRow(
                         'Monto Total',
@@ -362,7 +420,7 @@ class _LoanFormScreenState extends ConsumerState<LoanFormScreen> {
   }
 
   Widget _summaryRow(String label, String value, ThemeData theme,
-      {bool isTotal = false}) {
+      {bool isTotal = false, Color? valueColor}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -376,7 +434,7 @@ class _LoanFormScreenState extends ConsumerState<LoanFormScreen> {
           value,
           style: theme.textTheme.bodyMedium?.copyWith(
             fontWeight: isTotal ? FontWeight.bold : FontWeight.w600,
-            color: isTotal ? theme.colorScheme.primary : null,
+            color: valueColor ?? (isTotal ? theme.colorScheme.primary : null),
           ),
         ),
       ],

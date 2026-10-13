@@ -6,6 +6,7 @@ class Payment {
   final double amount;
   final double capitalAmount;
   final double interestAmount;
+  final double lateFeeAmount;
   final DateTime paymentDate;
   final String? receiptNumber;
   final PaymentType type;
@@ -17,6 +18,7 @@ class Payment {
     required this.amount,
     this.capitalAmount = 0.0,
     this.interestAmount = 0.0,
+    this.lateFeeAmount = 0.0,
     required this.paymentDate,
     this.receiptNumber,
     this.type = PaymentType.partial,
@@ -29,6 +31,7 @@ class Payment {
     double? amount,
     double? capitalAmount,
     double? interestAmount,
+    double? lateFeeAmount,
     DateTime? paymentDate,
     String? receiptNumber,
     PaymentType? type,
@@ -40,6 +43,7 @@ class Payment {
       amount: amount ?? this.amount,
       capitalAmount: capitalAmount ?? this.capitalAmount,
       interestAmount: interestAmount ?? this.interestAmount,
+      lateFeeAmount: lateFeeAmount ?? this.lateFeeAmount,
       paymentDate: paymentDate ?? this.paymentDate,
       receiptNumber: receiptNumber ?? this.receiptNumber,
       type: type ?? this.type,

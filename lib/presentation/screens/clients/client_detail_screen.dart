@@ -115,7 +115,7 @@ class _ClientDetailScreenState extends ConsumerState<ClientDetailScreen> {
                 '/client/edit',
                 arguments: client,
               );
-              if (result == true && mounted) {
+              if (result != null && mounted) {
                 ref.read(loanListProvider.notifier).loadLoansByClient(client.id!);
               }
             },

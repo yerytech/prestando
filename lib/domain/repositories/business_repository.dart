@@ -15,6 +15,10 @@ class BusinessSettings {
   final bool notificationsEnabled;
   final bool darkMode;
   final String language;
+  final String defaultPaperSize;
+  final bool lateFeeEnabled;
+  final double lateFeeRate;
+  final int lateFeeGraceDays;
 
   const BusinessSettings({
     this.businessName = 'Mi Negocio',
@@ -30,6 +34,10 @@ class BusinessSettings {
     this.notificationsEnabled = true,
     this.darkMode = false,
     this.language = 'es',
+    this.defaultPaperSize = 'mm80',
+    this.lateFeeEnabled = false,
+    this.lateFeeRate = 5.0,
+    this.lateFeeGraceDays = 0,
   });
 
   BusinessSettings copyWith({
@@ -46,6 +54,10 @@ class BusinessSettings {
     bool? notificationsEnabled,
     bool? darkMode,
     String? language,
+    String? defaultPaperSize,
+    bool? lateFeeEnabled,
+    double? lateFeeRate,
+    int? lateFeeGraceDays,
   }) {
     return BusinessSettings(
       businessName: businessName ?? this.businessName,
@@ -61,6 +73,10 @@ class BusinessSettings {
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       darkMode: darkMode ?? this.darkMode,
       language: language ?? this.language,
+      defaultPaperSize: defaultPaperSize ?? this.defaultPaperSize,
+      lateFeeEnabled: lateFeeEnabled ?? this.lateFeeEnabled,
+      lateFeeRate: lateFeeRate ?? this.lateFeeRate,
+      lateFeeGraceDays: lateFeeGraceDays ?? this.lateFeeGraceDays,
     );
   }
 }

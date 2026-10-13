@@ -4,10 +4,13 @@ import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
 class ThermalPrintService {
-  Future<void> printReceipt(Uint8List pdfBytes) async {
+  Future<void> printReceipt(
+    Uint8List pdfBytes, {
+    PdfPageFormat? format,
+  }) async {
     await Printing.layoutPdf(
       onLayout: (_) => pdfBytes,
-      format: PdfPageFormat.roll80,
+      format: format ?? PdfPageFormat.roll80,
     );
   }
 }

@@ -58,6 +58,8 @@ class AppDatabase {
         capital_paid REAL NOT NULL DEFAULT 0,
         interest_paid REAL NOT NULL DEFAULT 0,
         cumulative_interest INTEGER NOT NULL DEFAULT 1,
+        late_fee_rate REAL NOT NULL DEFAULT 0,
+        late_fee_grace_days INTEGER NOT NULL DEFAULT 0,
         next_payment_date TEXT,
         notes TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -72,6 +74,7 @@ class AppDatabase {
         amount REAL NOT NULL,
         capital_amount REAL NOT NULL DEFAULT 0,
         interest_amount REAL NOT NULL DEFAULT 0,
+        late_fee_amount REAL NOT NULL DEFAULT 0,
         payment_date TEXT NOT NULL,
         receipt_number TEXT,
         type TEXT NOT NULL DEFAULT 'partial' CHECK(type IN ('capital', 'interest', 'partial')),
@@ -98,6 +101,7 @@ class AppDatabase {
         current_balance REAL NOT NULL,
         remaining_capital REAL NOT NULL,
         interest_amount REAL NOT NULL,
+        late_fee_amount REAL NOT NULL DEFAULT 0,
         date_time TEXT NOT NULL,
         next_payment_date TEXT,
         is_fully_paid INTEGER NOT NULL DEFAULT 0,
@@ -125,7 +129,11 @@ class AppDatabase {
         auto_backup_enabled INTEGER NOT NULL DEFAULT 0,
         notifications_enabled INTEGER NOT NULL DEFAULT 1,
         dark_mode INTEGER NOT NULL DEFAULT 0,
-        language TEXT NOT NULL DEFAULT 'es'
+        language TEXT NOT NULL DEFAULT 'es',
+        default_paper_size TEXT NOT NULL DEFAULT 'mm80',
+        late_fee_enabled INTEGER NOT NULL DEFAULT 0,
+        late_fee_rate REAL NOT NULL DEFAULT 5,
+        late_fee_grace_days INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -194,6 +202,10 @@ class AppDatabase {
       'notifications_enabled': 1,
       'dark_mode': 0,
       'language': 'es',
+      'default_paper_size': 'mm80',
+      'late_fee_enabled': 0,
+      'late_fee_rate': 5,
+      'late_fee_grace_days': 0,
     });
   }
 
@@ -216,6 +228,42 @@ class AppDatabase {
       await db.execute('''
         ALTER TABLE ${DbConstants.tableReceipts}
         ADD COLUMN is_fully_paid INTEGER NOT NULL DEFAULT 0
+      ''');
+    }
+    if (oldVersion < 4) {
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tableBusinessSettings}
+        ADD COLUMN default_paper_size TEXT NOT NULL DEFAULT 'mm80'
+      ''');
+    }
+    if (oldVersion < 5) {
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tableLoans}
+        ADD COLUMN late_fee_rate REAL NOT NULL DEFAULT 0
+      ''');
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tableLoans}
+        ADD COLUMN late_fee_grace_days INTEGER NOT NULL DEFAULT 0
+      ''');
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tablePayments}
+        ADD COLUMN late_fee_amount REAL NOT NULL DEFAULT 0
+      ''');
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tableReceipts}
+        ADD COLUMN late_fee_amount REAL NOT NULL DEFAULT 0
+      ''');
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tableBusinessSettings}
+        ADD COLUMN late_fee_enabled INTEGER NOT NULL DEFAULT 0
+      ''');
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tableBusinessSettings}
+        ADD COLUMN late_fee_rate REAL NOT NULL DEFAULT 5
+      ''');
+      await db.execute('''
+        ALTER TABLE ${DbConstants.tableBusinessSettings}
+        ADD COLUMN late_fee_grace_days INTEGER NOT NULL DEFAULT 0
       ''');
     }
   }
