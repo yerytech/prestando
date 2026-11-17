@@ -26,8 +26,9 @@ class LoanLocalDataSource {
         return loanId;
       });
       final saved = await LoanModel.getById(db, id);
-      if (saved == null)
+      if (saved == null) {
         throw DatabaseException(message: 'Error al crear préstamo');
+      }
       return saved;
     } on DatabaseException {
       rethrow;
@@ -92,8 +93,9 @@ class LoanLocalDataSource {
       final db = await _db;
       await LoanModel.update(db, loan);
       final saved = await LoanModel.getById(db, loan.id!);
-      if (saved == null)
+      if (saved == null) {
         throw NotFoundException(message: 'Préstamo no encontrado');
+      }
       return saved;
     } on DatabaseException {
       rethrow;

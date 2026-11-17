@@ -164,8 +164,9 @@ class PaymentLocalDataSource {
         where: 'id = ?',
         whereArgs: [id],
       );
-      if (maps.isEmpty)
+      if (maps.isEmpty) {
         throw DatabaseException(message: 'Error al generar recibo');
+      }
       return ReceiptModel.fromMap(maps.first);
     } catch (e) {
       throw DatabaseException(message: 'Error al generar recibo: $e');

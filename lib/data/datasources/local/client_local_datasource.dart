@@ -38,8 +38,9 @@ class ClientLocalDataSource {
       final db = await _db;
       final id = await ClientModel.insert(db, client);
       final saved = await ClientModel.getById(db, id);
-      if (saved == null)
+      if (saved == null) {
         throw DatabaseException(message: 'Error al guardar cliente');
+      }
       return saved;
     } on DatabaseException {
       rethrow;
@@ -53,8 +54,9 @@ class ClientLocalDataSource {
       final db = await _db;
       await ClientModel.update(db, client);
       final saved = await ClientModel.getById(db, client.id!);
-      if (saved == null)
+      if (saved == null) {
         throw NotFoundException(message: 'Cliente no encontrado');
+      }
       return saved;
     } on DatabaseException {
       rethrow;
