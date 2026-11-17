@@ -54,13 +54,18 @@ class PaymentLocalDataSource {
 
         final pendingLateFee = loan.lateFee();
         if (pendingLateFee > 0 && remaining > 0) {
-          lateFeeAmount = remaining >= pendingLateFee ? pendingLateFee : remaining;
+          lateFeeAmount = remaining >= pendingLateFee
+              ? pendingLateFee
+              : remaining;
           remaining -= lateFeeAmount;
         }
 
-        final pendingInterest = (loan.capital * loan.interestRate / 100) - loan.interestPaid;
+        final pendingInterest =
+            (loan.capital * loan.interestRate / 100) - loan.interestPaid;
         if (pendingInterest > 0 && remaining > 0) {
-          interestAmount = remaining >= pendingInterest ? pendingInterest : remaining;
+          interestAmount = remaining >= pendingInterest
+              ? pendingInterest
+              : remaining;
           remaining -= interestAmount;
         }
         if (remaining > 0) {
@@ -106,7 +111,9 @@ class PaymentLocalDataSource {
             'capital_paid': newCapitalPaid,
             'interest_paid': newInterestPaid,
             'status': newStatus,
-            'next_payment_date': newStatus == 'paid' ? null : nextPayment?.toIso8601String(),
+            'next_payment_date': newStatus == 'paid'
+                ? null
+                : nextPayment?.toIso8601String(),
           },
           where: 'id = ?',
           whereArgs: [payment.loanId],
@@ -133,7 +140,7 @@ class PaymentLocalDataSource {
   Future<List<PaymentModel>> getPaymentsByLoan(int loanId) async {
     try {
       final db = await _db;
-      return PaymentModel.getByLoan(db, loanId);
+      return await PaymentModel.getByLoan(db, loanId);
     } catch (e) {
       throw DatabaseException(message: 'Error al obtener pagos: $e');
     }
@@ -142,7 +149,7 @@ class PaymentLocalDataSource {
   Future<List<PaymentModel>> getAllPayments() async {
     try {
       final db = await _db;
-      return PaymentModel.getAll(db);
+      return await PaymentModel.getAll(db);
     } catch (e) {
       throw DatabaseException(message: 'Error al obtener pagos: $e');
     }
@@ -157,7 +164,8 @@ class PaymentLocalDataSource {
         where: 'id = ?',
         whereArgs: [id],
       );
-      if (maps.isEmpty) throw DatabaseException(message: 'Error al generar recibo');
+      if (maps.isEmpty)
+        throw DatabaseException(message: 'Error al generar recibo');
       return ReceiptModel.fromMap(maps.first);
     } catch (e) {
       throw DatabaseException(message: 'Error al generar recibo: $e');
@@ -167,7 +175,7 @@ class PaymentLocalDataSource {
   Future<ReceiptModel?> getReceiptByPaymentId(int paymentId) async {
     try {
       final db = await _db;
-      return ReceiptModel.getByPaymentId(db, paymentId);
+      return await ReceiptModel.getByPaymentId(db, paymentId);
     } catch (e) {
       throw DatabaseException(message: 'Error al obtener recibo: $e');
     }
@@ -176,7 +184,7 @@ class PaymentLocalDataSource {
   Future<List<ReceiptModel>> getAllReceipts() async {
     try {
       final db = await _db;
-      return ReceiptModel.getAll(db);
+      return await ReceiptModel.getAll(db);
     } catch (e) {
       throw DatabaseException(message: 'Error al obtener recibos: $e');
     }
@@ -194,7 +202,7 @@ class PaymentLocalDataSource {
   Future<double> getTotalPaymentsByLoan(int loanId) async {
     try {
       final db = await _db;
-      return PaymentModel.getTotalByLoan(db, loanId);
+      return await PaymentModel.getTotalByLoan(db, loanId);
     } catch (e) {
       throw DatabaseException(message: 'Error al calcular total de pagos: $e');
     }

@@ -13,7 +13,10 @@ class LoanLocalDataSource {
       final db = await _db;
       final id = await db.transaction((txn) async {
         final loanId = await txn.insert(DbConstants.tableLoans, loan.toMap());
-        final nextPaymentDate = _calculateNextPaymentDate(loan.loanDate, loan.typeString);
+        final nextPaymentDate = _calculateNextPaymentDate(
+          loan.loanDate,
+          loan.typeString,
+        );
         await txn.update(
           DbConstants.tableLoans,
           {'next_payment_date': nextPaymentDate.toIso8601String()},
@@ -23,7 +26,8 @@ class LoanLocalDataSource {
         return loanId;
       });
       final saved = await LoanModel.getById(db, id);
-      if (saved == null) throw DatabaseException(message: 'Error al crear préstamo');
+      if (saved == null)
+        throw DatabaseException(message: 'Error al crear préstamo');
       return saved;
     } on DatabaseException {
       rethrow;
@@ -35,7 +39,7 @@ class LoanLocalDataSource {
   Future<LoanModel?> getLoanById(int id) async {
     try {
       final db = await _db;
-      return LoanModel.getById(db, id);
+      return await LoanModel.getById(db, id);
     } catch (e) {
       throw DatabaseException(message: 'Error al obtener préstamo: $e');
     }
@@ -44,34 +48,40 @@ class LoanLocalDataSource {
   Future<List<LoanModel>> getLoansByClient(int clientId) async {
     try {
       final db = await _db;
-      return LoanModel.getByClient(db, clientId);
+      return await LoanModel.getByClient(db, clientId);
     } catch (e) {
-      throw DatabaseException(message: 'Error al obtener préstamos del cliente: $e');
+      throw DatabaseException(
+        message: 'Error al obtener préstamos del cliente: $e',
+      );
     }
   }
 
   Future<List<LoanModel>> getActiveLoans() async {
     try {
       final db = await _db;
-      return LoanModel.getActive(db);
+      return await LoanModel.getActive(db);
     } catch (e) {
-      throw DatabaseException(message: 'Error al obtener préstamos activos: $e');
+      throw DatabaseException(
+        message: 'Error al obtener préstamos activos: $e',
+      );
     }
   }
 
   Future<List<LoanModel>> getOverdueLoans() async {
     try {
       final db = await _db;
-      return LoanModel.getOverdue(db);
+      return await LoanModel.getOverdue(db);
     } catch (e) {
-      throw DatabaseException(message: 'Error al obtener préstamos vencidos: $e');
+      throw DatabaseException(
+        message: 'Error al obtener préstamos vencidos: $e',
+      );
     }
   }
 
   Future<List<LoanModel>> getAllLoans() async {
     try {
       final db = await _db;
-      return LoanModel.getAll(db);
+      return await LoanModel.getAll(db);
     } catch (e) {
       throw DatabaseException(message: 'Error al obtener préstamos: $e');
     }
@@ -82,7 +92,8 @@ class LoanLocalDataSource {
       final db = await _db;
       await LoanModel.update(db, loan);
       final saved = await LoanModel.getById(db, loan.id!);
-      if (saved == null) throw NotFoundException(message: 'Préstamo no encontrado');
+      if (saved == null)
+        throw NotFoundException(message: 'Préstamo no encontrado');
       return saved;
     } on DatabaseException {
       rethrow;
@@ -105,7 +116,7 @@ class LoanLocalDataSource {
   Future<double> getTotalLent() async {
     try {
       final db = await _db;
-      return LoanModel.getTotalLent(db);
+      return await LoanModel.getTotalLent(db);
     } catch (e) {
       throw DatabaseException(message: 'Error al calcular total prestado: $e');
     }
@@ -124,7 +135,9 @@ class LoanLocalDataSource {
             DbConstants.tableLoans,
             {
               'interest_paid': loan.interestPaid,
-              'status': accrued > loan.capital * 0.5 ? 'overdue' : loan.statusString,
+              'status': accrued > loan.capital * 0.5
+                  ? 'overdue'
+                  : loan.statusString,
             },
             where: 'id = ?',
             whereArgs: [loan.id],
@@ -132,7 +145,9 @@ class LoanLocalDataSource {
         }
       }
     } catch (e) {
-      throw DatabaseException(message: 'Error al aplicar interés acumulado: $e');
+      throw DatabaseException(
+        message: 'Error al aplicar interés acumulado: $e',
+      );
     }
   }
 
@@ -149,11 +164,16 @@ extension _LoanModelString on LoanModel {
   String get typeString => type == LoanType.weekly ? 'weekly' : 'monthly';
   String get statusString {
     switch (status) {
-      case LoanStatus.active: return 'active';
-      case LoanStatus.paid: return 'paid';
-      case LoanStatus.overdue: return 'overdue';
-      case LoanStatus.defaulted: return 'defaulted';
-      case LoanStatus.cancelled: return 'cancelled';
+      case LoanStatus.active:
+        return 'active';
+      case LoanStatus.paid:
+        return 'paid';
+      case LoanStatus.overdue:
+        return 'overdue';
+      case LoanStatus.defaulted:
+        return 'defaulted';
+      case LoanStatus.cancelled:
+        return 'cancelled';
     }
   }
 }

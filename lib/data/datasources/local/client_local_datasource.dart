@@ -9,7 +9,7 @@ class ClientLocalDataSource {
   Future<List<ClientModel>> getAllClients() async {
     try {
       final db = await _db;
-      return ClientModel.getAll(db);
+      return await ClientModel.getAll(db);
     } catch (e) {
       throw DatabaseException(message: 'Error al obtener clientes: $e');
     }
@@ -18,7 +18,7 @@ class ClientLocalDataSource {
   Future<ClientModel?> getClientById(int id) async {
     try {
       final db = await _db;
-      return ClientModel.getById(db, id);
+      return await ClientModel.getById(db, id);
     } catch (e) {
       throw DatabaseException(message: 'Error al obtener cliente: $e');
     }
@@ -27,7 +27,7 @@ class ClientLocalDataSource {
   Future<List<ClientModel>> searchClients(String query) async {
     try {
       final db = await _db;
-      return ClientModel.search(db, query);
+      return await ClientModel.search(db, query);
     } catch (e) {
       throw DatabaseException(message: 'Error al buscar clientes: $e');
     }
@@ -38,7 +38,8 @@ class ClientLocalDataSource {
       final db = await _db;
       final id = await ClientModel.insert(db, client);
       final saved = await ClientModel.getById(db, id);
-      if (saved == null) throw DatabaseException(message: 'Error al guardar cliente');
+      if (saved == null)
+        throw DatabaseException(message: 'Error al guardar cliente');
       return saved;
     } on DatabaseException {
       rethrow;
@@ -52,7 +53,8 @@ class ClientLocalDataSource {
       final db = await _db;
       await ClientModel.update(db, client);
       final saved = await ClientModel.getById(db, client.id!);
-      if (saved == null) throw NotFoundException(message: 'Cliente no encontrado');
+      if (saved == null)
+        throw NotFoundException(message: 'Cliente no encontrado');
       return saved;
     } on DatabaseException {
       rethrow;
@@ -75,7 +77,7 @@ class ClientLocalDataSource {
   Future<bool> isCedulaTaken(String cedula, {int? excludeId}) async {
     try {
       final db = await _db;
-      return ClientModel.isCedulaTaken(db, cedula, excludeId: excludeId);
+      return await ClientModel.isCedulaTaken(db, cedula, excludeId: excludeId);
     } catch (e) {
       throw DatabaseException(message: 'Error al verificar cédula: $e');
     }
@@ -84,7 +86,7 @@ class ClientLocalDataSource {
   Future<int> getTotalClients() async {
     try {
       final db = await _db;
-      return ClientModel.getCount(db);
+      return await ClientModel.getCount(db);
     } catch (e) {
       throw DatabaseException(message: 'Error al contar clientes: $e');
     }

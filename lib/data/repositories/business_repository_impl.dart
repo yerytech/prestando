@@ -14,37 +14,46 @@ class BusinessRepositoryImpl implements BusinessRepository {
   Future<Either<Failure, BusinessSettings>> getSettings() async {
     try {
       final db = await AppDatabase.database;
-      final maps = await db.query(DbConstants.tableBusinessSettings, where: 'id = ?', whereArgs: [1]);
+      final maps = await db.query(
+        DbConstants.tableBusinessSettings,
+        where: 'id = ?',
+        whereArgs: [1],
+      );
       if (maps.isEmpty) {
         return Right(const BusinessSettings());
       }
       final map = maps.first;
-      return Right(BusinessSettings(
-        businessName: map['business_name'] as String? ?? 'Mi Negocio',
-        logoPath: map['logo_path'] as String?,
-        address: map['address'] as String?,
-        phone: map['phone'] as String?,
-        email: map['email'] as String?,
-        rnc: map['rnc'] as String?,
-        defaultCumulativeInterest: (map['default_cumulative_interest'] as int?) == 1,
-        defaultLoanType: map['default_loan_type'] as String? ?? 'weekly',
-        backupIntervalHours: map['backup_interval_hours'] as int? ?? 24,
-        autoBackupEnabled: (map['auto_backup_enabled'] as int?) == 1,
-        notificationsEnabled: (map['notifications_enabled'] as int?) == 1,
-        darkMode: (map['dark_mode'] as int?) == 1,
-        language: map['language'] as String? ?? 'es',
-        defaultPaperSize: map['default_paper_size'] as String? ?? 'mm80',
-        lateFeeEnabled: (map['late_fee_enabled'] as int?) == 1,
-        lateFeeRate: (map['late_fee_rate'] as num?)?.toDouble() ?? 5.0,
-        lateFeeGraceDays: (map['late_fee_grace_days'] as int?) ?? 0,
-      ));
+      return Right(
+        BusinessSettings(
+          businessName: map['business_name'] as String? ?? 'Mi Negocio',
+          logoPath: map['logo_path'] as String?,
+          address: map['address'] as String?,
+          phone: map['phone'] as String?,
+          email: map['email'] as String?,
+          rnc: map['rnc'] as String?,
+          defaultCumulativeInterest:
+              (map['default_cumulative_interest'] as int?) == 1,
+          defaultLoanType: map['default_loan_type'] as String? ?? 'weekly',
+          backupIntervalHours: map['backup_interval_hours'] as int? ?? 24,
+          autoBackupEnabled: (map['auto_backup_enabled'] as int?) == 1,
+          notificationsEnabled: (map['notifications_enabled'] as int?) == 1,
+          darkMode: (map['dark_mode'] as int?) == 1,
+          language: map['language'] as String? ?? 'es',
+          defaultPaperSize: map['default_paper_size'] as String? ?? 'mm80',
+          lateFeeEnabled: (map['late_fee_enabled'] as int?) == 1,
+          lateFeeRate: (map['late_fee_rate'] as num?)?.toDouble() ?? 5.0,
+          lateFeeGraceDays: (map['late_fee_grace_days'] as int?) ?? 0,
+        ),
+      );
     } catch (e) {
       return Left(DatabaseFailure(message: e.toString()));
     }
   }
 
   @override
-  Future<Either<Failure, void>> updateSettings(BusinessSettings settings) async {
+  Future<Either<Failure, void>> updateSettings(
+    BusinessSettings settings,
+  ) async {
     try {
       final db = await AppDatabase.database;
       await db.update(
@@ -56,7 +65,9 @@ class BusinessRepositoryImpl implements BusinessRepository {
           'phone': settings.phone,
           'email': settings.email,
           'rnc': settings.rnc,
-          'default_cumulative_interest': settings.defaultCumulativeInterest ? 1 : 0,
+          'default_cumulative_interest': settings.defaultCumulativeInterest
+              ? 1
+              : 0,
           'default_loan_type': settings.defaultLoanType,
           'backup_interval_hours': settings.backupIntervalHours,
           'auto_backup_enabled': settings.autoBackupEnabled ? 1 : 0,
@@ -126,25 +137,22 @@ class BusinessRepositoryImpl implements BusinessRepository {
   Future<Either<Failure, void>> deleteLogo() async {
     try {
       final result = await getSettings();
-      return result.fold(
-        (failure) => Left(failure),
-        (settings) async {
-          if (settings.logoPath != null) {
-            final file = File(settings.logoPath!);
-            if (await file.exists()) {
-              await file.delete();
-            }
+      return await result.fold((failure) => Left(failure), (settings) async {
+        if (settings.logoPath != null) {
+          final file = File(settings.logoPath!);
+          if (await file.exists()) {
+            await file.delete();
           }
-          final db = await AppDatabase.database;
-          await db.update(
-            DbConstants.tableBusinessSettings,
-            {'logo_path': null},
-            where: 'id = ?',
-            whereArgs: [1],
-          );
-          return const Right(null);
-        },
-      );
+        }
+        final db = await AppDatabase.database;
+        await db.update(
+          DbConstants.tableBusinessSettings,
+          {'logo_path': null},
+          where: 'id = ?',
+          whereArgs: [1],
+        );
+        return const Right(null);
+      });
     } catch (e) {
       return Left(DatabaseFailure(message: e.toString()));
     }
