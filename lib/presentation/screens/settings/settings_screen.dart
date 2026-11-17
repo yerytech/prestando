@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:prestando/core/constants/app_constants.dart';
@@ -65,20 +65,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _loadSettings() async {
     setState(() => _isLoading = true);
     final result = await _businessRepository.getSettings();
-    result.fold(
-      (_) {},
-      (settings) {
-        _settings = settings;
-        _nameController.text = settings.businessName;
-        _addressController.text = settings.address ?? '';
-        _phoneController.text = settings.phone ?? '';
-        _emailController.text = settings.email ?? '';
-        _rncController.text = settings.rnc ?? '';
-        _lateFeeRateController.text = settings.lateFeeRate.toString();
-        _lateFeeGraceController.text = settings.lateFeeGraceDays.toString();
-        _logoPath = settings.logoPath;
-      },
-    );
+    result.fold((_) {}, (settings) {
+      _settings = settings;
+      _nameController.text = settings.businessName;
+      _addressController.text = settings.address ?? '';
+      _phoneController.text = settings.phone ?? '';
+      _emailController.text = settings.email ?? '';
+      _rncController.text = settings.rnc ?? '';
+      _lateFeeRateController.text = settings.lateFeeRate.toString();
+      _lateFeeGraceController.text = settings.lateFeeGraceDays.toString();
+      _logoPath = settings.logoPath;
+    });
     if (mounted) setState(() => _isLoading = false);
   }
 
@@ -89,16 +86,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final updated = _settings.copyWith(
       businessName: _nameController.text.trim(),
-      address: _addressController.text.trim().isEmpty ? null : _addressController.text.trim(),
-      phone: _phoneController.text.trim().isEmpty ? null : _phoneController.text.trim(),
-      email: _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
-      rnc: _rncController.text.trim().isEmpty ? null : _rncController.text.trim(),
+      address: _addressController.text.trim().isEmpty
+          ? null
+          : _addressController.text.trim(),
+      phone: _phoneController.text.trim().isEmpty
+          ? null
+          : _phoneController.text.trim(),
+      email: _emailController.text.trim().isEmpty
+          ? null
+          : _emailController.text.trim(),
+      rnc: _rncController.text.trim().isEmpty
+          ? null
+          : _rncController.text.trim(),
       logoPath: _logoPath,
-      lateFeeRate: double.tryParse(
+      lateFeeRate:
+          double.tryParse(
             _lateFeeRateController.text.trim().replaceAll(',', '.'),
           ) ??
           _settings.lateFeeRate,
-      lateFeeGraceDays: int.tryParse(_lateFeeGraceController.text.trim()) ??
+      lateFeeGraceDays:
+          int.tryParse(_lateFeeGraceController.text.trim()) ??
           _settings.lateFeeGraceDays,
     );
 
@@ -134,13 +141,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final image = await picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
       final result = await _businessRepository.saveLogoPermanently(image.path);
-      result.fold(
-        (_) {},
-        (path) {
-          setState(() => _logoPath = path);
-          ref.invalidate(businessSettingsProvider);
-        },
-      );
+      result.fold((_) {}, (path) {
+        setState(() => _logoPath = path);
+        ref.invalidate(businessSettingsProvider);
+      });
     }
   }
 
@@ -164,13 +168,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (confirm != true) return;
     final result = await _businessRepository.deleteLogo();
-    result.fold(
-      (_) {},
-      (_) {
-        setState(() => _logoPath = null);
-        ref.invalidate(businessSettingsProvider);
-      },
-    );
+    result.fold((_) {}, (_) {
+      setState(() => _logoPath = null);
+      ref.invalidate(businessSettingsProvider);
+    });
   }
 
   @override
@@ -255,7 +256,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       width: 80,
                       height: 80,
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
+                        color: theme.colorScheme.primaryContainer.withValues(
+                          alpha: 0.3,
+                        ),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: theme.colorScheme.outlineVariant,
@@ -267,7 +270,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               child: Image.file(
                                 File(_logoPath!),
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => _logoPlaceholder(theme),
+                                errorBuilder: (_, _, _) =>
+                                    _logoPlaceholder(theme),
                               ),
                             )
                           : _logoPlaceholder(theme),
@@ -294,7 +298,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 labelText: 'Nombre del Negocio',
                 prefixIcon: Icon(Icons.badge),
               ),
-              validator: (v) => Validators.validateRequired(v, fieldName: 'El nombre'),
+              validator: (v) =>
+                  Validators.validateRequired(v, fieldName: 'El nombre'),
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -386,7 +391,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Tipo de Prestamo por defecto'),
-              subtitle: Text(_settings.defaultLoanType == 'weekly' ? 'Semanal' : 'Mensual'),
+              subtitle: Text(
+                _settings.defaultLoanType == 'weekly' ? 'Semanal' : 'Mensual',
+              ),
               leading: const Icon(Icons.date_range),
               trailing: DropdownButton<String>(
                 value: _settings.defaultLoanType,
@@ -408,7 +415,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Tamaño de impresión'),
-              subtitle: const Text('Impresora térmica o A4 (impresión y compartir)'),
+              subtitle: const Text(
+                'Impresora térmica o A4 (impresión y compartir)',
+              ),
               leading: const Icon(Icons.print),
               trailing: DropdownButton<String>(
                 value: _settings.defaultPaperSize,
@@ -431,8 +440,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               title: const Text('Modo Oscuro'),
               value: themeMode == ThemeMode.dark,
               onChanged: (v) {
-                ref.read(themeModeProvider.notifier).state =
-                    v ? ThemeMode.dark : ThemeMode.light;
+                ref.read(themeModeProvider.notifier).state = v
+                    ? ThemeMode.dark
+                    : ThemeMode.light;
               },
               secondary: const Icon(Icons.dark_mode),
               contentPadding: EdgeInsets.zero,
@@ -475,8 +485,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           labelText: 'Mora (%)',
                           suffixText: '/ periodo',
                         ),
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         validator: (v) {
                           final t = (v ?? '').trim();
                           final p = double.tryParse(t.replaceAll(',', '.'));
@@ -529,7 +540,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           children: [
             Row(
               children: [
-                Icon(Icons.account_circle, size: 20, color: theme.colorScheme.primary),
+                Icon(
+                  Icons.account_circle,
+                  size: 20,
+                  color: theme.colorScheme.primary,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'Cuenta',
@@ -566,7 +581,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           Text(
                             userEmail,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                              color: theme.colorScheme.onSurface.withValues(
+                                alpha: 0.6,
+                              ),
                             ),
                           ),
                       ],
@@ -591,9 +608,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     (_) {
                       if (!mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Sesion cerrada'),
-                        ),
+                        const SnackBar(content: Text('Sesion cerrada')),
                       );
                     },
                   );
@@ -614,7 +629,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     child: Text(
                       'Inicia sesion con Google para habilitar respaldos en la nube',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.6,
+                        ),
                       ),
                     ),
                   ),
@@ -684,7 +701,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onTap: () {},
               child: Row(
                 children: [
-                  Icon(Icons.camera_alt, size: 14, color: theme.colorScheme.primary),
+                  Icon(
+                    Icons.camera_alt,
+                    size: 14,
+                    color: theme.colorScheme.primary,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     '@yertech',
@@ -716,7 +737,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
           Text(
             value,
-            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),

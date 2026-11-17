@@ -1,15 +1,11 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SearchField extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final String? hintText;
 
-  const SearchField({
-    super.key,
-    required this.onChanged,
-    this.hintText,
-  });
+  const SearchField({super.key, required this.onChanged, this.hintText});
 
   @override
   State<SearchField> createState() => _SearchFieldState();
@@ -72,7 +68,10 @@ class _SearchFieldState extends State<SearchField> {
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
       ),
     );
   }

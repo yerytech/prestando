@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
 
@@ -55,9 +55,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final overduePayments = _getOverduePayments(allEvents);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Calendario'),
-      ),
+      appBar: AppBar(title: const Text('Calendario')),
       body: Column(
         children: [
           _buildSummaryHeader(
@@ -117,7 +115,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               markerBuilder: (context, date, events) {
                 if (events.isNotEmpty) {
                   final payment = events.first as Payment;
-                  final isOverdue = app_date_utils.AppDateUtils.isOverdue(payment.paymentDate);
+                  final isOverdue = app_date_utils.AppDateUtils.isOverdue(
+                    payment.paymentDate,
+                  );
 
                   return Positioned(
                     bottom: 2,
@@ -126,9 +126,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       height: 6,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: isOverdue
-                            ? Colors.red
-                            : Colors.orange,
+                        color: isOverdue ? Colors.red : Colors.orange,
                       ),
                     ),
                   );
@@ -216,9 +214,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             const SizedBox(height: 2),
             Text(
               label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: color,
-              ),
+              style: theme.textTheme.labelSmall?.copyWith(color: color),
             ),
           ],
         ),
@@ -226,7 +222,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     );
   }
 
-  Widget _buildDayEvents(ThemeData theme, AsyncValue<List<Payment>> dayPayments) {
+  Widget _buildDayEvents(
+    ThemeData theme,
+    AsyncValue<List<Payment>> dayPayments,
+  ) {
     return dayPayments.when(
       data: (payments) {
         if (payments.isEmpty) {
@@ -241,13 +240,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       Icon(
                         Icons.event_busy,
                         size: 40,
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.3,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Sin pagos para esta fecha',
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.5,
+                          ),
                         ),
                       ),
                     ],
@@ -258,7 +261,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           );
         }
 
-        final formatted = app_date_utils.AppDateUtils.formatFullDate(_selectedDay);
+        final formatted = app_date_utils.AppDateUtils.formatFullDate(
+          _selectedDay,
+        );
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,8 +285,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 itemCount: payments.length,
                 itemBuilder: (context, index) {
                   final payment = payments[index];
-                  final isOverdue = app_date_utils.AppDateUtils.isOverdue(payment.paymentDate);
-                  final isToday = app_date_utils.AppDateUtils.isToday(payment.paymentDate);
+                  final isOverdue = app_date_utils.AppDateUtils.isOverdue(
+                    payment.paymentDate,
+                  );
+                  final isToday = app_date_utils.AppDateUtils.isToday(
+                    payment.paymentDate,
+                  );
 
                   Color eventColor;
                   if (isOverdue) {
@@ -301,11 +310,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           color: eventColor.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Icon(
-                          Icons.pending,
-                          color: eventColor,
-                          size: 24,
-                        ),
+                        child: Icon(Icons.pending, color: eventColor, size: 24),
                       ),
                       title: Text(
                         'Pago #${payment.id ?? ''}',

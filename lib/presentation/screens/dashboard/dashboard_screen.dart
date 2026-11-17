@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prestando/core/constants/app_constants.dart';
 import 'package:prestando/core/utils/number_utils.dart';
@@ -76,7 +76,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             Text(err.toString(), style: theme.textTheme.bodyLarge),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: () => ref.read(dashboardProvider.notifier).loadDashboard(),
+              onPressed: () =>
+                  ref.read(dashboardProvider.notifier).loadDashboard(),
               icon: const Icon(Icons.refresh),
               label: const Text('Reintentar'),
             ),
@@ -86,14 +87,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       data: (data) {
         if (data.totalLent == 0 && data.activeClients == 0) {
           return RefreshIndicator(
-            onRefresh: () => ref.read(dashboardProvider.notifier).loadDashboard(),
+            onRefresh: () =>
+                ref.read(dashboardProvider.notifier).loadDashboard(),
             child: ListView(
               children: [
                 SizedBox(
                   height: MediaQuery.of(context).size.height * 0.6,
                   child: EmptyState(
                     title: 'Bienvenido a PrestApp',
-                    subtitle: 'Comienza agregando tu primer cliente y creando un prestamo',
+                    subtitle:
+                        'Comienza agregando tu primer cliente y creando un prestamo',
                     icon: Icons.account_balance_rounded,
                     actionLabel: 'Agregar Cliente',
                     onAction: () => Navigator.pushNamed(context, '/client/new'),
@@ -250,9 +253,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   Widget _sectionHeader(String title) {
     return Text(
       title,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+      style: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
     );
   }
 
@@ -283,9 +286,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 Text(
                   label,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -320,10 +323,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           icon: Icon(Icons.dashboard),
           label: 'Dashboard',
         ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.people),
-          label: 'Clientes',
-        ),
+        BottomNavigationBarItem(icon: Icon(Icons.people), label: 'Clientes'),
         BottomNavigationBarItem(
           icon: Icon(Icons.receipt_long),
           label: 'Recibos',
@@ -332,10 +332,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           icon: Icon(Icons.calendar_month),
           label: 'Calendario',
         ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.settings),
-          label: 'Ajustes',
-        ),
+        BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Ajustes'),
       ],
     );
   }

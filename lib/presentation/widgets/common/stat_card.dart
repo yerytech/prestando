@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class StatCard extends StatefulWidget {
   final String title;
@@ -37,9 +37,7 @@ class _StatCardState extends State<StatCard> {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: color.withValues(alpha: 0.2),
-          ),
+          side: BorderSide(color: color.withValues(alpha: 0.2)),
         ),
         color: color.withValues(alpha: 0.08),
         child: Padding(

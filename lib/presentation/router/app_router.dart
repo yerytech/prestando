@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:prestando/domain/entities/client.dart';
 import 'package:prestando/domain/entities/loan.dart';
 import 'package:prestando/presentation/screens/backup/backup_screen.dart';
@@ -108,10 +108,7 @@ class AppRouter {
       final args = settings.arguments;
       if (args is Loan) {
         return MaterialPageRoute(
-          builder: (_) => PaymentFormScreen(
-            loanId: args.id!,
-            clientName: '',
-          ),
+          builder: (_) => PaymentFormScreen(loanId: args.id!, clientName: ''),
           settings: settings,
         );
       }
