@@ -1,3 +1,7 @@
+// table_calendar todavía usa la librería legacy de Material, por lo que
+// necesitamos sus tipos (Material) para darle un ancestro válido.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as legacy;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -64,75 +68,80 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             overduePayments.length,
             tomorrowPayments.length,
           ),
-          TableCalendar(
-            firstDay: DateTime(2020),
-            lastDay: DateTime(2035),
-            focusedDay: _focusedDay,
-            selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-            calendarFormat: _calendarFormat,
-            onFormatChanged: (format) {
-              setState(() => _calendarFormat = format);
-            },
-            onDaySelected: (selectedDay, focusedDay) {
-              setState(() {
-                _selectedDay = selectedDay;
-                _focusedDay = focusedDay;
-              });
-              notifier.loadEventsForDate(selectedDay);
-            },
-            onPageChanged: (focusedDay) {
-              _focusedDay = focusedDay;
-              _loadMonth(focusedDay);
-            },
-            eventLoader: _getEventsForDay,
-            calendarStyle: CalendarStyle(
-              todayDecoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                shape: BoxShape.circle,
-              ),
-              selectedDecoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                shape: BoxShape.circle,
-              ),
-              markerDecoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                shape: BoxShape.circle,
-              ),
-              markersMaxCount: 3,
-            ),
-            headerStyle: HeaderStyle(
-              formatButtonVisible: true,
-              titleCentered: true,
-              formatButtonDecoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              formatButtonTextStyle: TextStyle(
-                color: theme.colorScheme.onPrimaryContainer,
-              ),
-            ),
-            calendarBuilders: CalendarBuilders(
-              markerBuilder: (context, date, events) {
-                if (events.isNotEmpty) {
-                  final payment = events.first as Payment;
-                  final isOverdue = app_date_utils.AppDateUtils.isOverdue(
-                    payment.paymentDate,
-                  );
-
-                  return Positioned(
-                    bottom: 2,
-                    child: Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isOverdue ? Colors.red : Colors.orange,
-                      ),
-                    ),
-                  );
-                }
-                return null;
+          // table_calendar usa la librería legacy de Material (flutter/material),
+          // así que necesita un Material legacy como ancestro para sus InkWell.
+          legacy.Material(
+            type: legacy.MaterialType.transparency,
+            child: TableCalendar(
+              firstDay: DateTime(2020),
+              lastDay: DateTime(2035),
+              focusedDay: _focusedDay,
+              selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
+              calendarFormat: _calendarFormat,
+              onFormatChanged: (format) {
+                setState(() => _calendarFormat = format);
               },
+              onDaySelected: (selectedDay, focusedDay) {
+                setState(() {
+                  _selectedDay = selectedDay;
+                  _focusedDay = focusedDay;
+                });
+                notifier.loadEventsForDate(selectedDay);
+              },
+              onPageChanged: (focusedDay) {
+                _focusedDay = focusedDay;
+                _loadMonth(focusedDay);
+              },
+              eventLoader: _getEventsForDay,
+              calendarStyle: CalendarStyle(
+                todayDecoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                selectedDecoration: BoxDecoration(
+                  color: theme.colorScheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                markerDecoration: BoxDecoration(
+                  color: theme.colorScheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                markersMaxCount: 3,
+              ),
+              headerStyle: HeaderStyle(
+                formatButtonVisible: true,
+                titleCentered: true,
+                formatButtonDecoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                formatButtonTextStyle: TextStyle(
+                  color: theme.colorScheme.onPrimaryContainer,
+                ),
+              ),
+              calendarBuilders: CalendarBuilders(
+                markerBuilder: (context, date, events) {
+                  if (events.isNotEmpty) {
+                    final payment = events.first as Payment;
+                    final isOverdue = app_date_utils.AppDateUtils.isOverdue(
+                      payment.paymentDate,
+                    );
+
+                    return Positioned(
+                      bottom: 2,
+                      child: Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isOverdue ? Colors.red : Colors.orange,
+                        ),
+                      ),
+                    );
+                  }
+                  return null;
+                },
+              ),
             ),
           ),
           const SizedBox(height: 8),
