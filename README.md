@@ -574,7 +574,3 @@ La configuración de firma de Android usa credenciales de keystore con valores d
 ## Licencia
 
 Todos los derechos reservados.
-
----
-
-> **Nota de alcance:** este documento se elaboró mediante inspección estática del repositorio. No certifica que la aplicación compile en todos los entornos ni que las pruebas pasen.
